@@ -12,7 +12,7 @@ export interface GetOptions {
   signal?: AbortSignal;
 }
 
-// Cabeceras extra de una petición (ej. Idempotency-Key o If-Match en el carrito)
+// Cabeceras extra de una petición (ej. Idempotency-Key al añadir al carrito)
 export type RequestHeaders = Record<string, string>;
 
 // Opciones de un POST: AbortSignal, un tiempo máximo distinto del normal (ej. la IA tarda más) y cabeceras extra
@@ -22,10 +22,6 @@ export interface PostOptions {
   headers?: RequestHeaders;
 }
 
-// Opciones de un PUT o un DELETE: cabeceras extra
-export interface WriteOptions {
-  headers?: RequestHeaders;
-}
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -46,12 +42,12 @@ export class ApiService {
     return this.send(this.http.patch<T>(this.url(path), body));
   }
 
-  put<T>(path: string, body: unknown, options: WriteOptions = {}): Promise<T> {
-    return this.send(this.http.put<T>(this.url(path), body, { headers: options.headers }));
+  put<T>(path: string, body: unknown): Promise<T> {
+    return this.send(this.http.put<T>(this.url(path), body));
   }
 
-  delete<T>(path: string, options: WriteOptions = {}): Promise<T> {
-    return this.send(this.http.delete<T>(this.url(path), { headers: options.headers }));
+  delete<T>(path: string): Promise<T> {
+    return this.send(this.http.delete<T>(this.url(path)));
   }
 
   // Construye los query params sin los vacíos (ej. { search: '', page: 2 } → ?page=2)

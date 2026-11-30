@@ -10,9 +10,8 @@ const { Schema } = mongoose;
 const cartSchema = new Schema(
   {
     userId: { type: Schema.Types.ObjectId, ref: "User", required: [true, "El usuario es obligatorio"], unique: true },
-    // Concurrencia (bloqueo optimista): sube en 1 con cada cambio del carrito. Un cambio solo se aplica si el
-    // carrito sigue en la versión que se leyó (o la que manda el cliente en If-Match); si no → 409.
-    // Ver claimVersion en services/cart.service.js
+    // Concurrencia (bloqueo pesimista): cada cambio del carrito empieza escribiendo aquí (sube en 1) dentro de
+    // una transacción, y eso deja el carrito bloqueado hasta que termina. Ver lockCart en repos/cart.repo.js
     version: { type: Number, min: 0, default: 0 },
   },
   { timestamps: true }

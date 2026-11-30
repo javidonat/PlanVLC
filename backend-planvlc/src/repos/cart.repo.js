@@ -1,6 +1,7 @@
 import { Cart, CartItem, Plan, Session } from "../models/index.js";
 
-// Consultas del carrito. Solo habla con la base de datos: las reglas (stock, cantidades, totales) van en el servicio
+// Consultas del carrito. Solo habla con la base de datos: las reglas (stock, cantidades, totales) van en el servicio.
+// Las que cambian el carrito reciben la session de la transacción (ver utils/transaction.util.js)
 const VISIBLE_PLAN = { status: "published", isActive: true, deletedAt: null };
 const BOOKABLE_SESSION = () => ({ status: "published", isActive: true, deletedAt: null, startDateTime: { $gte: new Date() } });
 
@@ -11,47 +12,43 @@ const ITEM_POPULATE = [
 ];
 
 // Sesión que se puede comprar: publicada, activa, que no ha empezado y de un plan que se ve en la tienda
-const findBookableSession = async (sessionId) => {
-  const session = await Session.findOne({ _id: sessionId, ...BOOKABLE_SESSION() }).select("planId price currency stock startDateTime").lean();
-  if (!session) return null;
-  return (await Plan.exists({ _id: session.planId, ...VISIBLE_PLAN })) ? session : null;
+const findBookableSession = async (sessionId, session) => {
+  const found = await Session.findOne({ _id: sessionId, ...BOOKABLE_SESSION() })
+    .select("planId price currency stock startDateTime")
+    .session(session)
+    .lean();
+  if (!found) return null;
+  return (await Plan.exists({ _id: found.planId, ...VISIBLE_PLAN }).session(session)) ? found : null;
 };
 
 const findCartByUser = (userId) => Cart.findOne({ userId }).lean();
 
-// Carrito del usuario; si aún no tiene, se crea (upsert: uno por usuario aunque lleguen dos peticiones a la vez)
-const findOrCreateCart = (userId) =>
-  Cart.findOneAndUpdate({ userId }, { $setOnInsert: { userId } }, { upsert: true, new: true }).lean();
-
-// Bloqueo optimista: sube la versión solo si el carrito sigue en la que se espera (una sola operación
-// atómica en MongoDB). Devuelve false si otra petición lo ha cambiado antes
-const bumpVersion = async (cartId, expectedVersion) =>
-  (await Cart.updateOne({ _id: cartId, version: expectedVersion }, { $inc: { version: 1 } })).modifiedCount === 1;
+// Bloqueo pesimista ("SELECT ... FOR UPDATE"): lo primero que hace cada cambio es ESCRIBIR en el carrito
+// (sube version) dentro de la transacción. MongoDB deja el documento bloqueado para escritura hasta el commit:
+// otra transacción que intente cambiar el mismo carrito no puede, y espera (se reintenta) hasta que esta termine.
+// Si el usuario aún no tiene carrito, se crea (upsert). create = false → si no tiene, devuelve null sin crearlo
+const lockCart = (userId, session, create = true) =>
+  Cart.findOneAndUpdate({ userId }, { $inc: { version: 1 } }, { upsert: create, new: true, session }).lean();
 
 const findItems = (cartId) => CartItem.find({ cartId }).populate(ITEM_POPULATE).sort({ createdAt: 1 }).lean();
 
 // "find": ¿ya está esta sesión en el carrito?
-const findItemBySession = (cartId, sessionId) => CartItem.findOne({ cartId, sessionId }).lean();
+const findItemBySession = (cartId, sessionId, session) => CartItem.findOne({ cartId, sessionId }).session(session).lean();
 
 // Una línea, pero solo si es de este carrito (así nadie toca el carrito de otro)
-const findItem = (cartId, itemId) => CartItem.findOne({ _id: itemId, cartId }).lean();
+const findItem = (cartId, itemId, session) => CartItem.findOne({ _id: itemId, cartId }).session(session).lean();
 
-// "insert into"
-const createItem = (data) => CartItem.create(data);
+// "insert into" (create con session necesita un array)
+const createItem = (data, session) => CartItem.create([data], { session });
 
 // "update": cambia la cantidad (y la fecha, si llega)
-const updateItem = (itemId, changes) => CartItem.updateOne({ _id: itemId }, { $set: changes });
+const updateItem = (itemId, changes, session) => CartItem.updateOne({ _id: itemId }, { $set: changes }, { session });
 
-// "qty++" atómico ($inc): suma en la base de datos, no "leer, sumar y escribir", así no se pierde ninguna suma.
-// Solo si el resultado no pasa del máximo (maxQuantity). Devuelve false si no se ha sumado
-const incrementItem = async (itemId, quantity, maxQuantity) =>
-  (await CartItem.updateOne({ _id: itemId, quantity: { $lte: maxQuantity - quantity } }, { $inc: { quantity } })).modifiedCount === 1;
+const deleteItem = (cartId, itemId, session) => CartItem.deleteOne({ _id: itemId, cartId }, { session });
 
-const deleteItem = (cartId, itemId) => CartItem.deleteOne({ _id: itemId, cartId });
-
-const clearItems = (cartId) => CartItem.deleteMany({ cartId });
+const clearItems = (cartId, session) => CartItem.deleteMany({ cartId }, { session });
 
 export default {
-  findBookableSession, findCartByUser, findOrCreateCart, bumpVersion, findItems, findItemBySession, findItem,
-  createItem, updateItem, incrementItem, deleteItem, clearItems,
+  findBookableSession, findCartByUser, lockCart, findItems, findItemBySession, findItem,
+  createItem, updateItem, deleteItem, clearItems,
 };

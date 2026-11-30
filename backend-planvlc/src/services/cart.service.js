@@ -1,4 +1,5 @@
 import cartRepo from "../repos/cart.repo.js";
+import { withTransaction } from "../repos/utils/transaction.util.js";
 import AppError from "./utils/AppError.js";
 
 // Carrito: cada usuario tiene el suyo (sale de la sesión, nunca de la URL ni del body).
@@ -7,16 +8,14 @@ import AppError from "./utils/AppError.js";
 // El stock no se descuenta al añadir al carrito (eso será en el checkout), pero no se deja pedir más de las plazas
 // que quedan, y GET /api/cart avisa si una línea ya no se puede comprar (fecha pasada, plan retirado o sin plazas).
 //
-// Concurrencia (bloqueo optimista con carts.version): cada cambio lee el carrito, comprueba las reglas y, antes de
-// escribir, "reclama" la versión (claimVersion): solo sigue si nadie lo ha cambiado entretanto, y la sube en 1.
-// - Editar, quitar o vaciar: el cliente manda en If-Match la versión que está viendo. Si ya no es la actual
-//   (lo has cambiado en otra pestaña o dispositivo) → 409 y el frontend recarga el carrito.
-// - Añadir: no depende de lo que se ve (solo suma), así que si choca con otra petición se reintenta solo
-//   (hasta MAX_RETRIES veces) con el carrito ya actualizado. Además la suma es atómica ($inc)
+// Concurrencia (bloqueo pesimista): cada cambio va en una transacción de MongoDB que empieza bloqueando
+// el carrito del usuario (cartRepo.lockCart: escribe en él, sube version). Mientras dura, ninguna otra petición
+// puede cambiar ese carrito: espera a que termine y entonces lee lo que ha quedado. Así dos "añadir" a la vez
+// nunca se pisan (qty++ correcto) y las comprobaciones (máximo, plazas) siempre se hacen con los datos reales.
+// Y si algo falla a mitad (p. ej. al juntar dos líneas), la transacción deshace todo: o todo o nada.
 // La idempotencia (no repetir un POST) la hace middleware/idempotency.js
 
 export const MAX_QUANTITY = 10; // entradas por línea
-const MAX_RETRIES = 3; // intentos de "añadir" si otra petición cambia el carrito a la vez
 
 const round2 = (value) => Math.round(value * 100) / 100;
 const placesText = (stock) => (stock === 1 ? "Solo queda 1 plaza" : `Solo quedan ${stock} plazas`);
@@ -32,27 +31,8 @@ const ensureQuantity = (session, quantity) => {
   }
 };
 
-// Máximo de entradas de una sesión en una línea: 10 y nunca más plazas de las que quedan
-const maxFor = (session) =>
-  session.stock !== null && session.stock !== undefined ? Math.min(MAX_QUANTITY, session.stock) : MAX_QUANTITY;
-
-// Conflicto de versión: otra petición ha cambiado el carrito entre que se leyó y se iba a escribir
-const versionConflict = () => {
-  const error = new AppError("Tu carrito ha cambiado en otra pestaña o dispositivo. Revisa cómo ha quedado y vuelve a intentarlo", 409);
-  error.versionConflict = true;
-  return error;
-};
-
-// Bloqueo optimista: si el carrito ya no está en expectedVersion → 409; si lo está, pasa a la siguiente
-const claimVersion = async (cart, expectedVersion) => {
-  if (!(await cartRepo.bumpVersion(cart._id, expectedVersion))) throw versionConflict();
-};
-
-// Versión que hay que respetar: la que manda el cliente (If-Match) o, si no manda ninguna, la que se acaba de leer
-const expectedVersion = (cart, clientVersion) => clientVersion ?? cart.version;
-
-const getBookableSession = async (sessionId) => {
-  const session = await cartRepo.findBookableSession(sessionId);
+const getBookableSession = async (sessionId, transaction) => {
+  const session = await cartRepo.findBookableSession(sessionId, transaction);
   if (!session) throw new AppError("Esta fecha ya no está disponible", 404);
   return session;
 };
@@ -107,92 +87,73 @@ const buildCart = async (userId) => {
     currency: "EUR",
     hasIssues: valid.length !== items.length,
     maxQuantity: MAX_QUANTITY,
-    version: cart?.version ?? 0, // el cliente la devuelve en If-Match al editar, quitar o vaciar
   };
 };
 
 // GET /api/cart
 const getCart = (user) => buildCart(user.id);
 
-// POST /api/cart/items. Si la sesión ya está en el carrito no se duplica: se suma la cantidad (qty++).
-// Si otra petición cambia el carrito a la vez (conflicto de versión), se vuelve a intentar con lo que haya ahora
+// POST /api/cart/items. Si la sesión ya está en el carrito no se duplica: se suma la cantidad (qty++)
 const addItem = async (user, { sessionId, quantity }) => {
-  const session = await getBookableSession(sessionId);
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await tryAddItem(user, session, quantity);
-    } catch (error) {
-      if (!error.versionConflict || attempt === MAX_RETRIES) throw error;
-    }
-  }
-};
+  const created = await withTransaction(async (transaction) => {
+    const cart = await cartRepo.lockCart(user.id, transaction);
+    const session = await getBookableSession(sessionId, transaction);
+    const existing = await cartRepo.findItemBySession(cart._id, sessionId, transaction);
+    const newQuantity = (existing?.quantity ?? 0) + quantity;
+    ensureQuantity(session, newQuantity);
 
-const tryAddItem = async (user, session, quantity) => {
-  const cart = await cartRepo.findOrCreateCart(user.id);
-  const existing = await cartRepo.findItemBySession(cart._id, session._id);
-  ensureQuantity(session, (existing?.quantity ?? 0) + quantity);
-  await claimVersion(cart, cart.version);
-
-  if (existing) {
-    // $inc con tope: si entretanto otra petición ha sumado y ya no cabe, se reintenta y ensureQuantity da el 409
-    if (!(await cartRepo.incrementItem(existing._id, quantity, maxFor(session)))) throw versionConflict();
-  } else {
-    try {
-      await cartRepo.createItem({ cartId: cart._id, planId: session.planId, sessionId: session._id, quantity });
-    } catch (error) {
-      // Otra petición ha creado la misma línea a la vez (índice único cartId + sessionId) → se reintenta y suma
-      if (error.code === 11000) throw versionConflict();
-      throw error;
-    }
-  }
-  return { created: !existing, cart: await buildCart(user.id) };
+    if (existing) await cartRepo.updateItem(existing._id, { quantity: newQuantity }, transaction);
+    else await cartRepo.createItem({ cartId: cart._id, planId: session.planId, sessionId, quantity }, transaction);
+    return !existing;
+  });
+  return { created, cart: await buildCart(user.id) };
 };
 
 // PUT /api/cart/items/:id. Cambia la cantidad y/o la fecha (otra sesión del mismo plan).
-// Si la nueva fecha ya estaba en el carrito, se juntan las dos líneas en una. version = If-Match del cliente
-const updateItem = async (user, itemId, { quantity, sessionId }, version) => {
-  const cart = await cartRepo.findCartByUser(user.id);
-  const item = cart && (await cartRepo.findItem(cart._id, itemId));
-  if (!item) throw new AppError("Esta línea no está en tu carrito", 404);
+// Si la nueva fecha ya estaba en el carrito, se juntan las dos líneas en una (las dos escrituras van juntas)
+const updateItem = async (user, itemId, { quantity, sessionId }) => {
+  await withTransaction(async (transaction) => {
+    const cart = await cartRepo.lockCart(user.id, transaction, false);
+    const item = cart && (await cartRepo.findItem(cart._id, itemId, transaction));
+    if (!item) throw new AppError("Esta línea no está en tu carrito", 404);
 
-  const targetSessionId = sessionId ?? String(item.sessionId);
-  const session = await getBookableSession(targetSessionId);
-  if (String(session.planId) !== String(item.planId)) {
-    throw new AppError("Solo puedes cambiar a otra fecha del mismo plan", 400);
-  }
-  const newQuantity = quantity ?? item.quantity;
+    const targetSessionId = sessionId ?? String(item.sessionId);
+    const session = await getBookableSession(targetSessionId, transaction);
+    if (String(session.planId) !== String(item.planId)) {
+      throw new AppError("Solo puedes cambiar a otra fecha del mismo plan", 400);
+    }
+    const newQuantity = quantity ?? item.quantity;
 
-  const changesSession = String(targetSessionId) !== String(item.sessionId);
-  const other = changesSession ? await cartRepo.findItemBySession(cart._id, targetSessionId) : null;
-  ensureQuantity(session, (other?.quantity ?? 0) + newQuantity);
-  await claimVersion(cart, expectedVersion(cart, version));
+    const changesSession = String(targetSessionId) !== String(item.sessionId);
+    const other = changesSession ? await cartRepo.findItemBySession(cart._id, targetSessionId, transaction) : null;
+    ensureQuantity(session, (other?.quantity ?? 0) + newQuantity);
 
-  if (other) {
-    if (!(await cartRepo.incrementItem(other._id, newQuantity, maxFor(session)))) throw versionConflict();
-    await cartRepo.deleteItem(cart._id, item._id);
-  } else {
-    await cartRepo.updateItem(item._id, { quantity: newQuantity, sessionId: targetSessionId });
-  }
+    if (other) {
+      await cartRepo.updateItem(other._id, { quantity: other.quantity + newQuantity }, transaction);
+      await cartRepo.deleteItem(cart._id, item._id, transaction);
+    } else {
+      await cartRepo.updateItem(item._id, { quantity: newQuantity, sessionId: targetSessionId }, transaction);
+    }
+  });
   return buildCart(user.id);
 };
 
 // DELETE /api/cart/items/:id
-const removeItem = async (user, itemId, version) => {
-  const cart = await cartRepo.findCartByUser(user.id);
-  const item = cart && (await cartRepo.findItem(cart._id, itemId));
-  if (!item) throw new AppError("Esta línea no está en tu carrito", 404);
-  await claimVersion(cart, expectedVersion(cart, version));
-  await cartRepo.deleteItem(cart._id, itemId);
+const removeItem = async (user, itemId) => {
+  await withTransaction(async (transaction) => {
+    const cart = await cartRepo.lockCart(user.id, transaction, false);
+    const { deletedCount } = cart ? await cartRepo.deleteItem(cart._id, itemId, transaction) : { deletedCount: 0 };
+    if (!deletedCount) throw new AppError("Esta línea no está en tu carrito", 404);
+  });
   return buildCart(user.id);
 };
 
 // DELETE /api/cart/clear
-const clearCart = async (user, version) => {
-  const cart = await cartRepo.findCartByUser(user.id);
-  if (cart) {
-    await claimVersion(cart, expectedVersion(cart, version));
-    await cartRepo.clearItems(cart._id);
-  }
+const clearCart = async (user) => {
+  await withTransaction(async (transaction) => {
+    const cart = await cartRepo.lockCart(user.id, transaction, false);
+    if (cart) await cartRepo.clearItems(cart._id, transaction);
+  });
   return buildCart(user.id);
 };
 

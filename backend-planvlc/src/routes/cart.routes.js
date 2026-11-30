@@ -9,14 +9,14 @@ const router = Router();
 
 // Todo con sesión (authenticate): cada usuario solo ve y cambia su propio carrito.
 // Todas responden con el carrito completo: { items: [{ _id, plan, session, quantity, unitPrice, subtotal, available, issue }],
-//   totalItems, total, currency, hasIssues, maxQuantity, version }
+//   totalItems, total, currency, hasIssues, maxQuantity }
 // GET    /api/cart              → tu carrito
 // POST   /api/cart/items        → Body: sessionId, quantity (1 por defecto). Si ya está, suma la cantidad.
 //                                  Cabecera Idempotency-Key obligatoria (no se suma dos veces si se repite)
 // PUT    /api/cart/items/:id    → Body: quantity y/o sessionId (otra fecha del mismo plan)
 // DELETE /api/cart/items/:id    → quita la línea
 // DELETE /api/cart/clear        → vacía el carrito
-// PUT y DELETE aceptan la cabecera If-Match con la versión del carrito: si ha cambiado → 409
+// Los cambios van en una transacción que bloquea el carrito (bloqueo pesimista): ver services/cart.service.js
 
 router.use(authenticate);
 router.get("/", cartCtrl.getCart);

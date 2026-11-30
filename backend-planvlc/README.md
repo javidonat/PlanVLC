@@ -5,7 +5,7 @@ API REST de PlanVLC, una web de planes de ocio y actividades en Valencia (discot
 ## Requisitos
 
 - Node.js 18 o superior
-- MongoDB en local (`mongodb://localhost:27017`) o una URI de MongoDB Atlas
+- MongoDB en local (`mongodb://localhost:27017`) **en replica set** o una URI de MongoDB Atlas (Atlas ya lo es). El carrito usa transacciones, y MongoDB solo las permite en replica set: ver [MongoDB en replica set](#mongodb-en-replica-set)
 
 ## Puesta en marcha
 
@@ -19,6 +19,30 @@ npm start                # producción
 ```
 
 El servidor arranca en `http://localhost:3000` (o el `PORT` que pongas en `.env`).
+
+### MongoDB en replica set
+
+Las transacciones (sesiones de MongoDB) solo funcionan si el servidor es un *replica set*. En local basta con uno de un solo nodo (`rs0`). Una sola vez:
+
+**Windows, MongoDB instalado como servicio** (PowerShell **como administrador**):
+
+```powershell
+# 1. Añade el replica set al mongod.cfg del servicio
+$cfg = (Get-ChildItem "C:\Program Files\MongoDB\Server\*\bin\mongod.cfg" | Select-Object -Last 1).FullName
+Add-Content $cfg "`nreplication:`n  replSetName: rs0"
+# 2. Reinicia el servicio
+Restart-Service MongoDB
+# 3. Inicia el replica set (solo la primera vez)
+mongosh --quiet --eval "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })"
+# 4. Comprueba: debe decir PRIMARY
+mongosh --quiet --eval "rs.status().members[0].stateStr"
+```
+
+**Sin servicio** (arrancando `mongod` a mano): `mongod --dbpath <carpeta-de-datos> --replSet rs0` y después el paso 3.
+
+**Docker**: `docker run -d --name mongo -p 27017:27017 mongo:7 --replSet rs0` y después el paso 3 con `docker exec -it mongo mongosh ...`.
+
+La URI no cambia (`mongodb://localhost:27017/planvlc`); si quieres, puedes añadirle `?replicaSet=rs0`. Sin replica set, los cambios del carrito fallan con `Transaction numbers are only allowed on a replica set member or mongos`.
 
 ### Variables de entorno (`.env`)
 
@@ -348,15 +372,15 @@ Sin sesión → `401`. El plan tiene que estar publicado → si no, `404`.
 
 Un carrito por usuario (`carts`) con sus líneas (`cartitems`). Cada línea es una **sesión** (la variante del plan: fecha, precio y stock) y una cantidad. El usuario sale siempre de la cookie. Todas las rutas responden con el carrito completo y recalculado:
 
-`{ _id, items: [{ _id, plan, session, quantity, unitPrice, subtotal, available, issue }], totalItems, total, currency, hasIssues, maxQuantity, version }`
+`{ _id, items: [{ _id, plan, session, quantity, unitPrice, subtotal, available, issue }], totalItems, total, currency, hasIssues, maxQuantity }`
 
 | Método | Ruta | Descripción |
 |---|---|---|
 | GET | `/api/cart` | Tu carrito |
 | POST | `/api/cart/items` | Body `{ sessionId, quantity? }` (1 por defecto). Cabecera **`Idempotency-Key`** obligatoria (un UUID por cada "añadir"). Si esa sesión ya está, **no se duplica**: se suma la cantidad (`201` línea nueva, `200` cantidad sumada) |
-| PUT | `/api/cart/items/:id` | Body `{ quantity?, sessionId? }`: cambia la cantidad y/o la fecha (otra sesión **del mismo plan**; si esa fecha ya estaba, se juntan las dos líneas). Cabecera opcional `If-Match: <version>` |
-| DELETE | `/api/cart/items/:id` | Quita la línea. Cabecera opcional `If-Match: <version>` |
-| DELETE | `/api/cart/clear` | Vacía el carrito. Cabecera opcional `If-Match: <version>` |
+| PUT | `/api/cart/items/:id` | Body `{ quantity?, sessionId? }`: cambia la cantidad y/o la fecha (otra sesión **del mismo plan**; si esa fecha ya estaba, se juntan las dos líneas) |
+| DELETE | `/api/cart/items/:id` | Quita la línea |
+| DELETE | `/api/cart/clear` | Vacía el carrito |
 
 Reglas (`services/cart.service.js`):
 - **Precios y totales** se calculan siempre en el backend con el precio actual de cada sesión: el frontend solo manda sesión y cantidad (si manda un precio, se ignora). `subtotal = precio × cantidad`, `total` y `totalItems` solo cuentan las líneas disponibles.
@@ -364,9 +388,10 @@ Reglas (`services/cart.service.js`):
 - **Overbooking**: no se pueden pedir más entradas de las plazas que quedan (`stock`; `null` = sin límite) ni más de 10 por fecha → `409`. El stock no se descuenta al añadir: se descontará en el checkout. Si después baja el stock o la fecha pasa, `GET` marca la línea con `available: false` e `issue` (y no cuenta en el total).
 - Una línea de otro usuario → `404 Esta línea no está en tu carrito`. Sin sesión → `401`.
 
-**Concurrencia (bloqueo optimista, `carts.version`)**. Cada cambio del carrito sube `version` en 1. Antes de escribir, el servicio "reclama" la versión con una sola operación atómica: `updateOne({ _id, version: esperada }, { $inc: { version: 1 } })`. Si no modifica nada, otra petición ha cambiado el carrito entretanto:
-- `PUT` y `DELETE` comparan con la versión que manda el cliente en `If-Match` (la del carrito que está viendo). Si ya no es la actual (lo has cambiado en otra pestaña o dispositivo) → `409 Tu carrito ha cambiado...` y el frontend recarga el carrito. Sin `If-Match` se compara con la versión que se acaba de leer.
-- `POST` no depende de lo que se ve (solo suma), así que si choca con otra petición se reintenta solo (hasta 3 veces). La suma es atómica (`$inc` con tope: `quantity ≤ máximo − cantidad`), así que dos sumas a la vez nunca pisan una a la otra ni pasan del máximo, y el índice único `cartId + sessionId` evita líneas repetidas.
+**Concurrencia (bloqueo pesimista con transacciones, `carts.version`)**. Cada cambio del carrito (`POST`, `PUT`, `DELETE`) va dentro de una **transacción** de MongoDB (`repos/utils/transaction.util.js`) y lo primero que hace es **bloquear el carrito**: escribe en él (`findOneAndUpdate({ userId }, { $inc: { version: 1 } }, { session })`, `lockCart` en `repos/cart.repo.js`). MongoDB no tiene `SELECT ... FOR UPDATE`; el equivalente es escribir en el documento dentro de la transacción, porque queda bloqueado para escritura hasta el commit:
+- Si llega otra petición que quiere cambiar el mismo carrito, choca con el bloqueo (`WriteConflict`) y `withTransaction` la repite entera cuando la primera termina: **espera su turno** y lee lo que ha dejado la otra. Así dos "añadir" a la vez nunca se pisan (`qty++` correcto) y el máximo y las plazas se comprueban siempre con los datos reales.
+- Todo o nada: si algo falla a mitad (p. ej. al juntar dos líneas en un cambio de fecha), se deshacen todos los cambios de la transacción.
+- `version` sube en 1 con cada cambio: es el campo que se escribe para bloquear.
 
 **Idempotencia (`idempotency_keys`, `middleware/idempotency.js`)**. `POST /api/cart/items` es la única ruta del carrito que no es idempotente (suma). El frontend manda en `Idempotency-Key` un UUID por cada "Añadir al carrito" y lo reutiliza si tiene que repetir la petición (corte de red, timeout):
 - Primera vez: se guarda `{ userId, key, method, path, requestHash, status: "processing" }`. Si va bien, se guarda también la respuesta (`status: "completed"`, `statusCode`, `response`); si falla, se borra la clave para poder reintentar.
