@@ -15,10 +15,11 @@ import { OrderCard } from '../../components/order-card/order-card';
   selector: 'app-my-orders-page',
   imports: [RouterLink, SkeletonLoader, ErrorState, PaginationControl, OrderCard],
   template: `
-    <section class="mx-auto max-w-4xl px-4 py-9 sm:px-6">
-      <header class="mb-7">
-        <p class="text-sm font-semibold text-marca-600">Mi cuenta</p>
-        <h1 class="mt-2 text-3xl font-bold text-gris-900">Mis compras</h1>
+    <!-- La cabecera de la cuenta (avatar, nombre y pestañas) la pone AccountLayout -->
+    <section class="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+      <header class="mb-6">
+        <h2 class="text-2xl font-bold text-gris-900 sm:text-3xl">Mis compras</h2>
+        <p class="mt-1 text-sm text-gris-500">Tus pedidos, del más reciente al más antiguo, con el código de cada entrada.</p>
       </header>
 
       @if (loading()) {
@@ -28,6 +29,7 @@ import { OrderCard } from '../../components/order-card/order-card';
       } @else if (!orders().length) {
         <div class="rounded-2xl border border-dashed border-gris-300 bg-superficie px-6 py-14 text-center">
           <p class="text-lg font-bold text-gris-900">Todavía no has comprado nada</p>
+          <p class="mt-1 text-sm text-gris-500">Cuando compres entradas, aparecerán aquí con su código.</p>
           <a routerLink="/planes" class="mt-5 inline-block rounded-full bg-marca-600 px-6 py-3 font-semibold text-white hover:bg-marca-700">Ver planes</a>
         </div>
       } @else {

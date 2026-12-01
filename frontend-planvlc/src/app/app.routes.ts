@@ -1,12 +1,13 @@
 import { Routes } from '@angular/router';
 import { MainLayout } from './layouts/main-layout/main-layout';
 import { ShopLayout } from './layouts/shop-layout/shop-layout';
+import { AccountLayout } from './layouts/account-layout/account-layout';
 import { authGuard } from './core/guards/auth.guard';
 import { adminGuard } from './core/guards/admin.guard';
 import { guestGuard } from './core/guards/guest.guard';
 
 // La parte pública (home, shop y detalle) no pide sesión.
-// canActivate: authGuard protege el perfil y el panel (hay que estar logueado)
+// canActivate: authGuard protege el perfil, el carrito y el panel (hay que estar logueado)
 // y adminGuard las secciones de administración (solo rol admin)
 export const routes: Routes = [
   // Login (clientes y admin) y registro (clientes): solo sin sesión iniciada (guestGuard)
@@ -14,12 +15,21 @@ export const routes: Routes = [
   { path: 'registro', title: 'Crear cuenta · PlanVLC', canActivate: [guestGuard], loadComponent: () => import('./features/auth/pages/register-page/register-page').then(m => m.RegisterPage) },
   // Carrito: con el layout de la tienda, pero solo con sesión iniciada (authGuard)
   { path: 'carrito', component: ShopLayout, canActivate: [authGuard], loadChildren: () => import('./features/cart/cart.routes').then(m => m.CART_ROUTES) },
+  // Mi cuenta (perfil y compras): dentro de la parte pública, no del panel, para cualquier usuario con sesión
+  {
+    path: 'perfil', component: ShopLayout, canActivate: [authGuard], children: [
+      {
+        path: '', component: AccountLayout, children: [
+          { path: 'compras', loadChildren: () => import('./features/orders/orders.routes').then(m => m.MY_ORDERS_ROUTES) },
+          { path: '', loadChildren: () => import('./features/profile/profile.routes').then(m => m.PROFILE_ROUTES) },
+        ],
+      },
+    ],
+  },
   // Tienda pública: / (home), /planes (shop) y /planes/:slug (detalle)
   { path: '', component: ShopLayout, loadChildren: () => import('./features/shop/shop.routes').then(m => m.SHOP_ROUTES) },
   {
     path: '', component: MainLayout, canActivate: [authGuard], children: [
-      { path: 'perfil/compras', loadChildren: () => import('./features/orders/orders.routes').then(m => m.MY_ORDERS_ROUTES) },
-      { path: 'perfil', loadChildren: () => import('./features/profile/profile.routes').then(m => m.PROFILE_ROUTES) },
       { path: 'admin/planes', canActivate: [adminGuard], loadChildren: () => import('./features/plans/plans.routes').then(m => m.PLANS_ROUTES) },
       { path: 'admin/sesiones', canActivate: [adminGuard], loadChildren: () => import('./features/sessions/sessions.routes').then(m => m.SESSIONS_ROUTES) },
       { path: 'admin/lugares', canActivate: [adminGuard], loadChildren: () => import('./features/venues/venues.routes').then(m => m.VENUES_ROUTES) },

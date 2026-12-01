@@ -23,5 +23,5 @@
     @if (fieldError('confirmPassword'); as message) {<p class="field-error">{{ message }}</p>}
   </div>
 
-  <button type="submit" [disabled]="submitting()" class="w-full rounded-xl bg-marca-600 px-5 py-3 font-semibold text-white hover:bg-marca-700 disabled:opacity-60">{{ submitting() ? 'Creando cuenta…' : 'Crear cuenta' }}</button>
+  <button type="submit" [disabled]="submitting()" class="!mt-8 w-full rounded-full bg-marca-600 px-5 py-3.5 font-semibold text-white hover:bg-marca-700 disabled:opacity-60">{{ submitting() ? 'Creando cuenta…' : 'Crear cuenta' }}</button>
 </form>

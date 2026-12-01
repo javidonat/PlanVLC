@@ -1,4 +1,4 @@
-<form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="space-y-6 rounded-2xl border border-gris-200 bg-superficie p-5 shadow-sm sm:p-8">
+<form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate class="space-y-6 rounded-2xl border border-gris-200 bg-superficie p-5 sm:p-8">
   <div class="grid gap-6 sm:grid-cols-2">
     <div>
       <label for="firstName" class="field-label">Nombre</label>
@@ -13,7 +13,7 @@
   </div>
 
   <div>
-    <label for="avatar" class="field-label">Avatar <span class="font-normal text-gris-500">(URL de una imagen; vacío = robot por defecto)</span></label>
+    <label for="avatar" class="field-label">Foto de perfil <span class="font-normal text-gris-500">(enlace a una imagen; si lo dejas vacío se pone una por defecto)</span></label>
     <div class="flex items-center gap-4">
       @if (avatarPreview(); as url) {
         <img [src]="url" alt="Vista previa del avatar" class="h-14 w-14 shrink-0 rounded-full border border-gris-200 bg-marca-100 object-cover" />
@@ -30,13 +30,13 @@
   </div>
 
   <div>
-    <label for="bio" class="field-label">Biografía</label>
+    <label for="bio" class="field-label">Sobre ti</label>
     <textarea id="bio" class="field-input min-h-28" formControlName="bio" maxlength="2000"></textarea>
     @if (fieldError('bio'); as message) {<p class="field-error">{{ message }}</p>}
   </div>
 
   <div class="flex justify-end gap-3 border-t border-gris-100 pt-6">
-    <button type="button" (click)="cancelClick.emit()" class="rounded-xl border border-gris-200 bg-superficie px-5 py-3 font-semibold text-gris-700 shadow-xs hover:bg-gris-50">Cancelar</button>
-    <button type="submit" [disabled]="submitting()" class="rounded-xl bg-marca-600 px-5 py-3 font-semibold text-white hover:bg-marca-700 disabled:opacity-60">{{ submitting() ? 'Guardando…' : 'Guardar cambios' }}</button>
+    <button type="button" (click)="cancelClick.emit()" class="rounded-full border border-gris-200 bg-superficie px-5 py-3 font-semibold text-gris-700 hover:bg-gris-50">Cancelar</button>
+    <button type="submit" [disabled]="submitting()" class="rounded-full bg-marca-600 px-6 py-3 font-semibold text-white hover:bg-marca-700 disabled:opacity-60">{{ submitting() ? 'Guardando…' : 'Guardar cambios' }}</button>
   </div>
 </form>

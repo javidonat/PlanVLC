@@ -1,11 +1,12 @@
-<section class="mx-auto max-w-4xl px-4 py-9 sm:px-6">
-  <header class="mb-7 flex flex-wrap items-start justify-between gap-4">
+<!-- La cabecera con el avatar, el nombre y las pestañas la pone AccountLayout -->
+<section class="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+  <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
     <div>
-      <p class="text-sm font-semibold text-marca-600">Mi cuenta</p>
-      <h1 class="mt-2 text-3xl font-bold text-gris-900">{{ editing() ? 'Editar perfil' : 'Perfil' }}</h1>
+      <h2 class="text-2xl font-bold text-gris-900 sm:text-3xl">{{ editing() ? 'Editar mis datos' : 'Mis datos' }}</h2>
+      <p class="mt-1 text-sm text-gris-500">{{ editing() ? 'Todos los campos son opcionales.' : 'Tu información personal en PlanVLC.' }}</p>
     </div>
     @if (!editing() && !pageLoading() && !loadError()) {
-      <button type="button" (click)="startEdit()" class="inline-flex items-center gap-2 rounded-xl border border-gris-200 bg-superficie px-4 py-2.5 shadow-xs font-semibold text-gris-700 hover:bg-marca-50 hover:text-marca-700"><svg lucidePencil width="17" height="17"></svg> Editar</button>
+      <button type="button" (click)="startEdit()" class="inline-flex items-center gap-2 rounded-full bg-marca-600 px-5 py-2.5 font-semibold text-white hover:bg-marca-700"><svg lucidePencil width="17" height="17"></svg> Editar mis datos</button>
     }
   </header>
 

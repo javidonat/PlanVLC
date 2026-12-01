@@ -19,7 +19,7 @@ import { AuthStore } from '../../core/stores/auth.store';
         <span>PlanVLC</span>
       </a>
       <nav class="flex gap-1 overflow-x-auto px-3 py-2 md:flex-1 md:flex-col md:overflow-y-auto md:px-4 md:pb-4 md:pt-0" aria-label="Navegación lateral">
-        <!-- Mi cuenta: cualquier usuario con sesión -->
+        <!-- Mi cuenta: estas páginas están en la parte pública (AccountLayout); desde aquí se sale del panel -->
         <p class="menu-titulo hidden md:block">Mi cuenta</p>
         <a routerLink="/perfil" routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: true }" class="menu-link"><svg lucideUser width="18" height="18"></svg> Mi perfil</a>
         <a routerLink="/perfil/compras" routerLinkActive="activo" class="menu-link"><svg lucideShoppingBag width="18" height="18"></svg> Mis compras</a>
