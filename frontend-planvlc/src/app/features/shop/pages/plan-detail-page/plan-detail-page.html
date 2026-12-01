@@ -68,28 +68,38 @@
         </div>
       </div>
 
-      <!-- Caja de compra con forma de entrada: precio arriba, fechas y, tras la línea de puntos, la fecha elegida -->
-      <aside class="rounded-3xl border border-gris-200 bg-superficie p-5 sm:p-6 lg:sticky lg:top-24 lg:self-start">
+      <!-- Caja de compra con forma de entrada: precio arriba, fechas y, tras la línea de puntos, la fecha elegida.
+           En escritorio va fija al bajar y nunca es más alta que la ventana: si no cabe, solo se desplaza
+           la lista de fechas, así el botón de comprar se ve siempre sin tener que llegar al final de la página -->
+      <aside class="rounded-3xl border border-gris-200 bg-superficie p-5 sm:p-6 lg:sticky lg:top-24 lg:flex lg:max-h-[calc(100vh-7.5rem)] lg:flex-col lg:self-start">
         <p class="font-display text-4xl font-extrabold tracking-[-0.02em] text-gris-900">{{ planPriceText(current) }}</p>
 
-        <h2 class="mt-6 flex items-center gap-2 text-lg font-bold text-gris-900"><svg lucideCalendarDays width="20" height="20" class="text-marca-600"></svg> Elige una fecha</h2>
-        <p class="mt-1 mb-4 text-sm text-gris-500">Cada fecha tiene su horario, sus plazas y su precio.</p>
-        <app-session-list [sessions]="sessions()" [selectedId]="selectedSessionId()" (sessionSelect)="onSession($event)" />
+        <h2 class="mt-5 flex items-center gap-2 text-lg font-bold text-gris-900"><svg lucideCalendarDays width="20" height="20" class="text-marca-600"></svg> Elige una fecha</h2>
+        <p class="mt-1 mb-3 text-sm text-gris-500">Cada fecha tiene su horario, sus plazas y su precio.</p>
+        <!-- p-1 -m-1: deja sitio al anillo de la fecha elegida para que el scroll no lo corte -->
+        <div class="-m-1 p-1 lg:min-h-24 lg:flex-1 lg:overflow-y-auto">
+          <app-session-list [sessions]="sessions()" [selectedId]="selectedSessionId()" (sessionSelect)="onSession($event)" />
+        </div>
 
         @if (selectedSession(); as session) {
-          <div class="relative -mx-5 mt-6 border-t-2 border-dashed border-gris-200 px-5 pt-6 sm:-mx-6 sm:px-6">
+          <div class="relative -mx-5 mt-5 shrink-0 border-t-2 border-dashed border-gris-200 px-5 pt-5 sm:-mx-6 sm:px-6">
             <!-- Muescas a los lados de la línea, como el corte de una entrada -->
             <span class="absolute -left-3 -top-3 size-6 rounded-full border border-gris-200 bg-gris-50 [clip-path:inset(0_0_0_50%)]" aria-hidden="true"></span>
             <span class="absolute -right-3 -top-3 size-6 rounded-full border border-gris-200 bg-gris-50 [clip-path:inset(0_50%_0_0)]" aria-hidden="true"></span>
-            <p class="text-sm font-semibold text-marca-700">Fecha elegida</p>
-            <p class="mt-1 font-semibold text-gris-900">{{ sessionTimeText(session) }}</p>
-            <p class="font-display mt-1 text-3xl font-extrabold text-marca-700">{{ priceText(session.price) }}</p>
+            <!-- Fecha y precio en una sola fila para que la caja ocupe menos alto -->
+            <div class="flex items-end justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-marca-700">Fecha elegida</p>
+                <p class="mt-0.5 text-sm font-semibold text-gris-900">{{ sessionTimeText(session) }}</p>
+              </div>
+              <p class="font-display shrink-0 text-3xl font-extrabold text-marca-700">{{ priceText(session.price) }}</p>
+            </div>
             <div class="mt-4 flex items-center justify-between gap-3">
               <span class="text-sm font-semibold text-gris-700">Entradas</span>
               <app-quantity-stepper [value]="quantity()" [max]="maxQuantity()" [disabled]="addingToCart()" label="Número de entradas" (valueChange)="quantity.set($event)" />
             </div>
             <button type="button" (click)="onAddToCart()" [disabled]="addingToCart()"
-              class="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-marca-600 px-5 py-3.5 font-semibold text-white transition hover:bg-marca-700 disabled:cursor-wait disabled:opacity-70">
+              class="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-marca-600 px-5 py-3.5 font-semibold text-white transition hover:bg-marca-700 disabled:cursor-wait disabled:opacity-70">
               @if (addingToCart()) { <svg lucideLoaderCircle width="18" height="18" class="animate-spin"></svg> Añadiendo... }
               @else { <svg lucideShoppingCart width="18" height="18"></svg> {{ auth.isAuthenticated() ? 'Añadir al carrito' : 'Inicia sesión para comprar' }} }
             </button>
