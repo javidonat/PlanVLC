@@ -26,7 +26,7 @@ import { priceText } from '../../../shop/utils/shop.utils';
         <p class="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">Hay entradas que ya no se pueden comprar: no cuentan en el total. Cámbialas de fecha o quítalas.</p>
       }
       <button type="button" (click)="checkout.emit()" [disabled]="busy() || paying() || hasIssues() || !totalItems()"
-        class="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-marca-600 px-5 py-3 font-semibold text-white transition hover:bg-marca-700 disabled:cursor-not-allowed disabled:opacity-60">
+        class="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-marca-600 px-5 py-3 font-semibold text-white transition hover:bg-marca-700 disabled:cursor-not-allowed disabled:opacity-60">
         @if (paying()) {
           <svg lucideLoaderCircle width="17" height="17" class="animate-spin"></svg> Procesando compra...
         } @else {
@@ -35,7 +35,7 @@ import { priceText } from '../../../shop/utils/shop.utils';
       </button>
       <p class="mt-2 text-center text-xs text-gris-500">Pago simulado: de momento no se cobra nada.</p>
       <button type="button" (click)="clear.emit()" [disabled]="busy() || paying()"
-        class="mt-2 flex w-full items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-gris-600 transition hover:bg-red-50 hover:text-red-700 disabled:opacity-50">
+        class="mt-2 flex w-full items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-gris-600 transition hover:bg-red-50 hover:text-red-700 disabled:opacity-50">
         <svg lucideTrash2 width="16" height="16"></svg> Vaciar carrito
       </button>
     </section>

@@ -16,10 +16,10 @@ import { CommentDraft, PlanComment } from '../../../../core/models/comment.model
       <p class="mt-0.5 text-sm text-gris-500">Te llevará un minuto y ayudarás a otros a decidirse.</p>
       @if (!isLoggedIn()) {
         <a routerLink="/login" [queryParams]="{ returnUrl: returnUrl() }"
-          class="mt-3 inline-flex items-center gap-2 rounded-xl bg-marca-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-marca-700">Inicia sesión para opinar</a>
+          class="mt-3 inline-flex items-center gap-2 rounded-full bg-marca-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-marca-700">Inicia sesión para opinar</a>
       } @else if (!formOpen()) {
         <button type="button" (click)="formOpen.set(true)"
-          class="mt-3 inline-flex items-center gap-2 rounded-xl bg-marca-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-marca-700">
+          class="mt-3 inline-flex items-center gap-2 rounded-full bg-marca-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-marca-700">
           <svg lucidePencil width="16" height="16"></svg> Añadir opinión
         </button>
       } @else {
@@ -45,11 +45,11 @@ import { CommentDraft, PlanComment } from '../../../../core/models/comment.model
           }
           <div class="flex flex-wrap gap-2">
             <button type="submit" [disabled]="submitting() || !canSend()"
-              class="flex items-center gap-2 rounded-xl bg-marca-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-marca-700 disabled:cursor-not-allowed disabled:opacity-50">
+              class="flex items-center gap-2 rounded-full bg-marca-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-marca-700 disabled:cursor-not-allowed disabled:opacity-50">
               @if (submitting()) { <svg lucideLoaderCircle width="16" height="16" class="animate-spin"></svg> }
               Publicar opinión
             </button>
-            <button type="button" (click)="formOpen.set(false)" class="rounded-xl px-4 py-2.5 text-sm font-semibold text-gris-600 hover:bg-gris-100">Cancelar</button>
+            <button type="button" (click)="formOpen.set(false)" class="rounded-full px-4 py-2.5 text-sm font-semibold text-gris-600 hover:bg-gris-100">Cancelar</button>
           </div>
         </form>
       }
@@ -101,7 +101,7 @@ import { CommentDraft, PlanComment } from '../../../../core/models/comment.model
       @if (loading()) {
         <p class="flex items-center gap-2 text-sm text-gris-500"><svg lucideLoaderCircle width="16" height="16" class="animate-spin"></svg> Cargando opiniones...</p>
       } @else if (hasMore()) {
-        <button type="button" (click)="loadMore.emit()" class="w-full rounded-xl border border-gris-200 px-4 py-2.5 text-sm font-semibold text-gris-700 transition hover:bg-gris-50">Ver más opiniones</button>
+        <button type="button" (click)="loadMore.emit()" class="w-full rounded-full border border-gris-200 px-4 py-2.5 text-sm font-semibold text-gris-700 transition hover:bg-gris-50">Ver más opiniones</button>
       }
     </div>
   `,
