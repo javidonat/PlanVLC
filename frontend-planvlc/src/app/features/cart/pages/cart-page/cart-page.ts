@@ -1,9 +1,10 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { LucideArrowLeft, LucideShoppingCart } from '@lucide/angular';
 import { CartItem as CartLine, UpdateCartItemPayload } from '../../../../core/models/cart.model';
 import { ShopSession } from '../../../../core/models/shop.model';
 import { CartService } from '../../../../core/services/cart.service';
+import { OrdersService } from '../../../../core/services/orders.service';
 import { ShopService } from '../../../../core/services/shop.service';
 import { AlertService } from '../../../../core/services/alert.service';
 import { CartStore } from '../../../../core/stores/cart.store';
@@ -15,7 +16,8 @@ import { CartSummary } from '../../components/cart-summary/cart-summary';
 
 // Página del carrito (/carrito, solo con sesión: authGuard). Pinta lo que hay en CartStore y guarda
 // cada cambio en el backend, que devuelve el carrito ya recalculado (subtotales, total y entradas).
-// Para cambiar la fecha de una línea carga las próximas fechas de cada plan del carrito
+// Para cambiar la fecha de una línea carga las próximas fechas de cada plan del carrito.
+// "Finalizar compra" hace el checkout (POST /api/checkout: pedido + pago + entradas) y lleva a Mis compras
 @Component({
   selector: 'app-cart-page',
   imports: [RouterLink, LucideArrowLeft, LucideShoppingCart, SkeletonLoader, ErrorState, CartItem, CartSummary],
@@ -26,11 +28,17 @@ export class CartPage implements OnInit {
   private readonly shopService = inject(ShopService);
   private readonly alerts = inject(AlertService);
   readonly store = inject(CartStore);
+  private readonly ordersService = inject(OrdersService);
+  private readonly router = inject(Router);
 
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly busyId = signal<string | null>(null); // línea que se está guardando
   readonly clearing = signal(false);
+  readonly paying = signal(false);
+  // Idempotencia: clave del checkout en curso. Si la petición se corta (red, timeout) y se vuelve a pulsar,
+  // se reutiliza: si la primera llegó, el backend no crea otro pedido
+  private pendingCheckoutKey: string | null = null;
   // Próximas fechas de cada plan del carrito (por slug)
   readonly sessionsByPlan = signal<Record<string, ShopSession[]>>({});
 
@@ -103,6 +111,31 @@ export class CartPage implements OnInit {
       await this.load();
     } finally {
       this.busyId.set(null);
+    }
+  }
+
+  async onCheckout(): Promise<void> {
+    if (this.paying()) return;
+    const total = this.store.total();
+    const confirmed = await this.alerts.confirm('Finalizar compra', `Vas a comprar ${this.store.totalItems()} ${this.store.totalItems() === 1 ? 'entrada' : 'entradas'} por ${new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(total)}. El pago es simulado.`, 'Comprar');
+    if (!confirmed) return;
+    try {
+      this.paying.set(true);
+      this.pendingCheckoutKey ??= crypto.randomUUID();
+      const res = await this.ordersService.checkout(this.pendingCheckoutKey);
+      this.pendingCheckoutKey = null;
+      this.alerts.success(res.message ?? '¡Compra realizada!');
+      this.store.setCart((await this.cartService.get()).data); // el carrito ya está vacío
+      void this.router.navigate(['/perfil/compras']);
+    } catch (error) {
+      // El interceptor ya muestra el error (sin plazas, carrito vacío...). Si el backend ha respondido, la clave
+      // ya no sirve y se recarga el carrito; si no (red o timeout) se guarda para el reintento
+      if (apiError(error).status) {
+        this.pendingCheckoutKey = null;
+        await this.load();
+      }
+    } finally {
+      this.paying.set(false);
     }
   }
 

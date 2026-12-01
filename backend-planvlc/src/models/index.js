@@ -14,7 +14,11 @@ import Like from "./like.model.js";
 import Cart from "./cart.model.js";
 import CartItem from "./cartItem.model.js";
 import IdempotencyKey from "./idempotencyKey.model.js";
+import Order from "./order.model.js";
+import OrderItem from "./orderItem.model.js";
+import Payment from "./payment.model.js";
+import Booking from "./booking.model.js";
 import RefreshToken from "./refreshToken.model.js";
 import RevokedToken from "./revokedToken.model.js";
 
-export { Plan, Session, Organizer, Category, Venue, Image, Role, User, Profile, Comment, Like, Cart, CartItem, IdempotencyKey, RefreshToken, RevokedToken };
+export { Plan, Session, Organizer, Category, Venue, Image, Role, User, Profile, Comment, Like, Cart, CartItem, IdempotencyKey, Order, OrderItem, Payment, Booking, RefreshToken, RevokedToken };

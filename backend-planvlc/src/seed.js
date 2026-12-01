@@ -1,7 +1,7 @@
 import "dotenv/config";
 import mongoose from "mongoose";
 import conectarDB from "./config/db.js";
-import { Plan, Session, Organizer, Category, Venue, Image, Role, User, Profile, Comment, Like, Cart, CartItem, IdempotencyKey, RefreshToken, RevokedToken } from "./models/index.js";
+import { Plan, Session, Organizer, Category, Venue, Image, Role, User, Profile, Comment, Like, Cart, CartItem, IdempotencyKey, Order, OrderItem, Payment, Booking, RefreshToken, RevokedToken } from "./models/index.js";
 import { generateSlug } from "./services/utils/slug.util.js";
 import { generateSku } from "./services/utils/sku.js";
 import { hashPassword } from "./services/utils/password.js";
@@ -163,7 +163,7 @@ const runSeed = async () => {
 
     // Borramos lo que hubiera antes para empezar desde cero (borrado real)
     await Promise.all(
-      [IdempotencyKey, CartItem, Cart, Session, Comment, Like, Plan, Profile, RefreshToken, RevokedToken, User, Role, Image, Organizer, Venue, Category].map((Model) => Model.deleteMany({}))
+      [Booking, Payment, OrderItem, Order, IdempotencyKey, CartItem, Cart, Session, Comment, Like, Plan, Profile, RefreshToken, RevokedToken, User, Role, Image, Organizer, Venue, Category].map((Model) => Model.deleteMany({}))
     );
     // La colección antigua "eventos" (versión anterior del proyecto) ya no se usa
     try {

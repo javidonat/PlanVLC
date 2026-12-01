@@ -30,7 +30,9 @@ const findCartByUser = (userId) => Cart.findOne({ userId }).lean();
 const lockCart = (userId, session, create = true) =>
   Cart.findOneAndUpdate({ userId }, { $inc: { version: 1 } }, { upsert: create, new: true, session }).lean();
 
-const findItems = (cartId) => CartItem.find({ cartId }).populate(ITEM_POPULATE).sort({ createdAt: 1 }).lean();
+// Líneas con su sesión y su plan (session: opcional, para leerlas dentro de una transacción, como el checkout)
+const findItems = (cartId, session = null) =>
+  CartItem.find({ cartId }).populate(ITEM_POPULATE).sort({ createdAt: 1 }).session(session).lean();
 
 // "find": ¿ya está esta sesión en el carrito?
 const findItemBySession = (cartId, sessionId, session) => CartItem.findOne({ cartId, sessionId }).session(session).lean();

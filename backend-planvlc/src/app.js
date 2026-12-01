@@ -19,6 +19,8 @@ import shopRoutes from "./routes/shop.routes.js";
 import commentsRoutes from "./routes/comments.routes.js";
 import likesRoutes from "./routes/likes.routes.js";
 import cartRoutes from "./routes/cart.routes.js";
+import checkoutRoutes from "./routes/checkout.routes.js";
+import ordersRoutes from "./routes/orders.routes.js";
 
 const app = express();
 
@@ -43,6 +45,9 @@ app.use("/api/shop", shopRoutes);
 app.use("/api/comments", commentsRoutes);
 app.use("/api/likes", likesRoutes);
 app.use("/api/cart", cartRoutes);
+// Compra: el carrito se convierte en pedido (checkout) y se consultan los pedidos
+app.use("/api/checkout", checkoutRoutes);
+app.use("/api/orders", ordersRoutes);
 app.use("/api/plans", plansRoutes);
 app.use("/api/categories", categoriesRoutes);
 app.use("/api/sessions", sessionsRoutes);

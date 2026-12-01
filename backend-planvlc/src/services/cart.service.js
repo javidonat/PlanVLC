@@ -37,8 +37,8 @@ const getBookableSession = async (sessionId, transaction) => {
   return session;
 };
 
-// ¿Se puede seguir comprando esta línea? Devuelve el motivo si no
-const itemIssue = (item) => {
+// ¿Se puede seguir comprando esta línea? Devuelve el motivo si no (también lo usa el checkout)
+export const itemIssue = (item) => {
   const { sessionId: session, planId: plan } = item;
   if (!session || !plan) return "Este plan ya no existe";
   const planVisible = plan.status === "published" && plan.isActive && !plan.deletedAt;

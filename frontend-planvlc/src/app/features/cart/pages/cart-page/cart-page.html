@@ -25,7 +25,8 @@
         }
       </ul>
       <div class="lg:sticky lg:top-24 lg:self-start">
-        <app-cart-summary [totalItems]="store.totalItems()" [total]="store.total()" [hasIssues]="store.cart().hasIssues" [busy]="clearing() || !!busyId()" (clear)="onClear()" />
+        <app-cart-summary [totalItems]="store.totalItems()" [total]="store.total()" [hasIssues]="store.cart().hasIssues" [busy]="clearing() || !!busyId()" [paying]="paying()"
+          (clear)="onClear()" (checkout)="onCheckout()" />
       </div>
     </div>
   }

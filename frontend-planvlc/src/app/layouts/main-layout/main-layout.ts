@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { LucideBuilding2, LucideCalendarDays, LucideIdCard, LucideMapPin, LucideMessageSquare, LucideShieldCheck, LucideTags, LucideTicket, LucideUsers } from '@lucide/angular';
+import { LucideBuilding2, LucideCalendarDays, LucideIdCard, LucideMapPin, LucideMessageSquare, LucideReceipt, LucideShieldCheck, LucideShoppingBag, LucideTags, LucideTicket, LucideUser, LucideUsers } from '@lucide/angular';
 import { Navbar } from '../../shared/components/navbar/navbar';
 import { Loader } from '../../shared/components/loader/loader';
 import { AuthStore } from '../../core/stores/auth.store';
@@ -10,7 +10,7 @@ import { AuthStore } from '../../core/stores/auth.store';
 // en móvil pasa a ser una fila de pestañas debajo de la barra superior.
 @Component({
   selector: 'app-main-layout',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, LucideTicket, LucideCalendarDays, LucideMapPin, LucideBuilding2, LucideTags, LucideMessageSquare, LucideUsers, LucideIdCard, LucideShieldCheck, Navbar, Loader],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, LucideTicket, LucideCalendarDays, LucideMapPin, LucideBuilding2, LucideTags, LucideMessageSquare, LucideUsers, LucideIdCard, LucideShieldCheck, LucideUser, LucideShoppingBag, LucideReceipt, Navbar, Loader],
   template: `
     <app-navbar /><app-loader />
     <aside class="sticky top-16 z-30 flex flex-col border-b border-gris-200 bg-superficie md:fixed md:inset-y-0 md:left-0 md:top-0 md:w-64 md:border-b-0 md:border-r">
@@ -19,6 +19,10 @@ import { AuthStore } from '../../core/stores/auth.store';
         <span>PlanVLC</span>
       </a>
       <nav class="flex gap-1 overflow-x-auto px-3 py-2 md:flex-1 md:flex-col md:overflow-y-auto md:px-4 md:pb-4 md:pt-0" aria-label="Navegación lateral">
+        <!-- Mi cuenta: cualquier usuario con sesión -->
+        <p class="menu-titulo hidden md:block">Mi cuenta</p>
+        <a routerLink="/perfil" routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: true }" class="menu-link"><svg lucideUser width="18" height="18"></svg> Mi perfil</a>
+        <a routerLink="/perfil/compras" routerLinkActive="activo" class="menu-link"><svg lucideShoppingBag width="18" height="18"></svg> Mis compras</a>
         <!-- Las secciones del panel solo las ve un admin (adminGuard protege además las rutas) -->
         @if (auth.isAdmin()) {
         <p class="menu-titulo hidden md:block">Contenido</p>
@@ -28,6 +32,8 @@ import { AuthStore } from '../../core/stores/auth.store';
         <a routerLink="/admin/organizadores" routerLinkActive="activo" class="menu-link"><svg lucideBuilding2 width="18" height="18"></svg> Organizadores</a>
         <a routerLink="/admin/categorias" routerLinkActive="activo" class="menu-link"><svg lucideTags width="18" height="18"></svg> Categorías</a>
         <a routerLink="/admin/opiniones" routerLinkActive="activo" class="menu-link"><svg lucideMessageSquare width="18" height="18"></svg> Opiniones</a>
+        <p class="menu-titulo hidden md:block">Ventas</p>
+        <a routerLink="/admin/pedidos" routerLinkActive="activo" class="menu-link"><svg lucideReceipt width="18" height="18"></svg> Pedidos</a>
         <p class="menu-titulo hidden md:block">Acceso</p>
         <a routerLink="/admin/usuarios" routerLinkActive="activo" class="menu-link"><svg lucideUsers width="18" height="18"></svg> Usuarios</a>
         <a routerLink="/admin/perfiles" routerLinkActive="activo" class="menu-link"><svg lucideIdCard width="18" height="18"></svg> Perfiles</a>

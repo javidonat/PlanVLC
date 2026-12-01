@@ -42,3 +42,12 @@ export const ADMIN_ROLE = "admin";
 
 // Rol de los clientes que se registran desde la web (POST /api/auth/register)
 export const CLIENT_ROLE = "user";
+
+// Compras (checkout). Pedido: pending = creado, aún sin pagar; paid = pagado; cancelled = cancelado
+export const ORDER_STATUSES = ["pending", "paid", "cancelled"];
+
+// Pago: pending = en curso, paid = cobrado, failed = rechazado
+export const PAYMENT_STATUSES = ["pending", "paid", "failed"];
+
+// Reserva (entradas): confirmed = válida, cancelled = anulada
+export const BOOKING_STATUSES = ["confirmed", "cancelled"];

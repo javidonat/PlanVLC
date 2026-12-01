@@ -117,7 +117,11 @@ MongoDB no necesita crear tablas: la base de datos y las colecciones se crean so
 | `likes` | `Like` | Likes de los usuarios a los planes (uno por usuario y plan) |
 | `carts` | `Cart` | Carrito de cada usuario (uno por usuario, persistente) |
 | `cartitems` | `CartItem` | Líneas del carrito: sesión (fecha) de un plan y cantidad |
-| `idempotency_keys` | `IdempotencyKey` | Claves de idempotencia: la respuesta de cada `POST /api/cart/items` por usuario y clave (caducan a las 24 h) |
+| `idempotency_keys` | `IdempotencyKey` | Claves de idempotencia: la respuesta de cada `POST /api/cart/items` y `POST /api/checkout` por usuario y clave (caducan a las 24 h) |
+| `orders` | `Order` | Pedidos: `userId`, `amount` (total), `currency`, `status` (`pending`, `paid`, `cancelled`) |
+| `order_items` | `OrderItem` | Líneas del pedido: la variante (`sessionId`), `quantity` y una copia del `price`, el título y la fecha al comprar |
+| `payments` | `Payment` | Pago del pedido (uno por pedido): `amount`, `method` (`simulated` de momento), `status` (`pending`, `paid`, `failed`) |
+| `bookings` | `Booking` | Reservas (las entradas): una por línea del pedido con su `code`, `quantity`, `amount` y `status` (`confirmed`, `cancelled`) |
 
 ### Relaciones
 
@@ -138,6 +142,11 @@ cartitems.cartId         → carts     (un carrito tiene muchas líneas: 1 a N)
 cartitems.sessionId      → sessions  (la variante: fecha, precio y stock; índice único cartId + sessionId)
 cartitems.planId         → plans
 idempotency_keys.userId  → users     (índice único userId + key; índice TTL en expiresAt)
+orders.userId            → users     (un usuario tiene muchos pedidos: 1 a N)
+order_items.orderId      → orders    (un pedido tiene muchas líneas: 1 a N)
+order_items.sessionId    → sessions  (la variante comprada) · order_items.planId → plans
+payments.orderId         → orders    (1 a 1: un pago por pedido, índice único)
+bookings.orderId         → orders    (1 a N) · bookings.orderItemId → order_items · bookings.sessionId → sessions
 images.entityId          → plans | venues | categories | organizers | users (según images.entityType)
 ```
 
@@ -340,6 +349,8 @@ Las dos son `sameSite: lax` (protege de CSRF) y `secure` en producción (solo HT
 | `GET /api/comments/summary` | Solo `admin` |
 | `POST/DELETE /api/likes`, `GET /api/likes/me` | Cualquier usuario logueado (sobre sus propios likes) |
 | `/api/cart/*` | Cualquier usuario logueado (solo su propio carrito) |
+| `POST /api/checkout`, `GET /api/orders/me` | Cualquier usuario logueado (solo sus propios pedidos) |
+| `GET /api/orders` | Solo `admin` |
 | Resto | Abiertas (sin cambios por ahora) |
 
 ## Endpoints (`comments`): opiniones de los planes
@@ -398,7 +409,27 @@ Reglas (`services/cart.service.js`):
 - Misma clave otra vez: se devuelve la respuesta guardada **sin volver a sumar** (cabecera `Idempotent-Replayed: true`). Si la primera aún no ha terminado → `409`; si la clave llega con otro body → `422`. Sin cabecera o con formato no válido → `400`.
 - Las claves son de cada usuario (índice único `userId + key`) y MongoDB las borra solas a las 24 h (índice TTL en `expiresAt`).
 
-**Fase futura (checkout)**: el carrito se convertirá en `orders` + `order_items` (con el precio pagado), se procesará el `payment`, se crearán los `bookings`, se descontará el `stock` de cada sesión (comprobándolo otra vez) y se vaciará el carrito. Por eso el carrito va separado de los pedidos y no guarda precios.
+El carrito va separado de los pedidos y no guarda precios: al comprar, el checkout copia el precio de ese momento en `order_items`.
+
+## Endpoints (`checkout` y `orders`): compras
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/api/checkout` | Logueado. Cabecera **`Idempotency-Key`** obligatoria (si se repite, no se compra dos veces). Convierte tu carrito en un pedido → `201` con el pedido completo |
+| GET | `/api/orders/me` | Logueado. Tus pedidos ("Mis compras"), los más nuevos primero. Opcional: `page`, `limit` |
+| GET | `/api/orders` | Solo admin. Todos los pedidos con el usuario (`userId: { name, email }`). Opcional: `status`, `page`, `limit` |
+
+Cada pedido viene con sus líneas, su pago y sus reservas: `{ _id, userId, amount, currency, status, createdAt, items: [...], payment, bookings: [...] }`.
+
+**Checkout** (`services/orders.service.js`): todo va en **una transacción** que empieza bloqueando el carrito (igual que los cambios del carrito). Si falla cualquier paso, MongoDB deshace todo y el carrito queda como estaba:
+1. Validar: el carrito del usuario tiene líneas (si no → `400 Tu carrito está vacío`) y todas se pueden comprar (si alguna no → `409` con el motivo).
+2. Descontar las plazas de cada sesión con una operación atómica condicionada (`updateOne({ _id, stock: { $gte: cantidad } }, { $inc: { stock: -cantidad } })`): si otra compra se ha llevado las plazas → `409` y no se vende de más. Las sesiones sin límite (`stock: null`) no se tocan.
+3. Crear el `Order` (`pending`) y sus `OrderItems` con el precio de ahora.
+4. Crear el `Payment` (simulado: `paid`) y pasar el pedido a `paid`.
+5. Crear los `Bookings` (una reserva por línea con su código, ej. `PVLC-3F9A1C2B`).
+6. Vaciar el carrito.
+
+**Fase futura (pasarela de pago)**: el `Payment` se creará `pending`, la pasarela confirmará el cobro y entonces el pedido pasará a `paid` (o a `cancelled` si se rechaza, devolviendo las plazas).
 
 ## Endpoints (`profiles`)
 
