@@ -8,9 +8,12 @@
     <p class="hidden items-center gap-2 text-sm text-gris-500 md:flex"><svg lucideMapPin width="16" height="16" class="text-gris-400"></svg> Planes y eventos en Valencia</p>
     <div class="flex items-center gap-1">
     <app-theme-toggle [dark]="theme.theme() === 'dark'" (toggle)="theme.toggle()" />
-    <!-- Usuario autenticado: avatar (iniciales), nombre (enlace a su perfil) y logout -->
+    <!-- Usuario autenticado: volver a la tienda, avatar (iniciales), nombre (enlace a su perfil) y cerrar sesión -->
     @if (store.user(); as user) {
       <nav class="flex items-center gap-1 text-sm font-semibold" aria-label="Navegación principal">
+        <a routerLink="/" class="flex items-center gap-2 rounded-xl px-3 py-2 text-gris-600 hover:bg-gris-100 hover:text-gris-900">
+          <svg lucideStore width="17" height="17"></svg><span class="hidden sm:inline">Ver tienda</span>
+        </a>
         <a routerLink="/perfil" class="flex items-center gap-2.5 rounded-xl py-1.5 pl-1.5 pr-3 text-gris-700 hover:bg-gris-100">
           @if (user.avatar) {
             <img [src]="user.avatar" alt="" class="h-8 w-8 rounded-full bg-marca-100 object-cover" />
@@ -20,7 +23,7 @@
           <span class="hidden sm:inline">{{ user.name }}</span>
         </a>
         <button type="button" (click)="logout()" class="flex items-center gap-2 rounded-xl px-3 py-2 text-gris-600 hover:bg-gris-100 hover:text-gris-900">
-          <svg lucideLogOut width="17" height="17"></svg><span class="hidden sm:inline">Logout</span>
+          <svg lucideLogOut width="17" height="17"></svg><span class="hidden sm:inline">Cerrar sesión</span>
         </button>
       </nav>
     }

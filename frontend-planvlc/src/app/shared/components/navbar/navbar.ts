@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { LucideLogOut, LucideMapPin } from '@lucide/angular';
+import { LucideLogOut, LucideMapPin, LucideStore } from '@lucide/angular';
 import { AuthService } from '../../../core/services/auth.service';
 import { AuthStore } from '../../../core/stores/auth.store';
 import { ThemeStore } from '../../../core/stores/theme.store';
@@ -8,7 +8,7 @@ import { ThemeToggle } from '../theme-toggle/theme-toggle';
 
 @Component({
   selector: 'app-navbar',
-  imports: [RouterLink, LucideMapPin, LucideLogOut, ThemeToggle],
+  imports: [RouterLink, LucideMapPin, LucideLogOut, LucideStore, ThemeToggle],
   templateUrl: './navbar.html',
 })
 export class Navbar {
