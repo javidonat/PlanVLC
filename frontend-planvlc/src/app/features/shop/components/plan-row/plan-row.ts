@@ -24,7 +24,12 @@ import { nextDateText, planPriceText, venueText } from '../../utils/shop.utils';
             </span>
             <span class="font-display mt-1.5 block truncate text-lg font-bold text-gris-900 group-hover/card:text-marca-700 sm:text-xl">{{ plan().title }}</span>
           </span>
-          <span class="shrink-0 text-sm font-bold text-marca-700 sm:text-base">{{ planPriceText(plan()) }}</span>
+          <span class="flex shrink-0 flex-col items-end gap-1">
+            <span class="text-sm font-bold text-marca-700 sm:text-base">{{ planPriceText(plan()) }}</span>
+            @if (plan().soldOut) {
+              <span class="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-white">Sold out</span>
+            }
+          </span>
         </span>
         @if (plan().shortDescription) {
           <span class="mt-1 hidden line-clamp-1 text-sm text-gris-500 sm:block">{{ plan().shortDescription }}</span>

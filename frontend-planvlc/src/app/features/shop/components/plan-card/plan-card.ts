@@ -16,6 +16,9 @@ import { nextDateText, planPriceText, venueText } from '../../utils/shop.utils';
           <span class="flex aspect-[16/10] w-full items-center justify-center bg-marca-100 text-marca-500" aria-hidden="true"><svg lucideTicket width="40" height="40"></svg></span>
         }
         <span class="absolute left-3 top-3 rounded-full bg-noche/85 px-3 py-1 text-sm font-bold text-white backdrop-blur-sm">{{ planPriceText(plan()) }}</span>
+        @if (plan().soldOut) {
+          <span class="absolute right-3 top-3 rounded-full bg-red-600 px-3 py-1 text-sm font-bold uppercase tracking-wide text-white">Sold out</span>
+        }
       </span>
       <span class="flex flex-1 flex-col p-5">
         <span class="flex flex-wrap gap-1.5">

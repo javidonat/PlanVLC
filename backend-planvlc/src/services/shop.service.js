@@ -52,7 +52,10 @@ const getPlans = async (query = {}) => {
   if (!filters) return { items: [], total: 0, page, limit, totalPages: 0 };
 
   const { items, total } = await shopRepo.findPlans({ ...filters, sort: query.sort ?? DEFAULT_SORT, page, limit });
-  return { items, total, page, limit, totalPages: Math.ceil(total / limit) };
+  // soldOut: tiene próximas fechas pero en ninguna quedan plazas (para la etiqueta "Sold out" de la tienda)
+  const withSeats = new Set((await shopRepo.findPlanIdsWithSeats(items.map((plan) => plan._id))).map(String));
+  const plans = items.map((plan) => ({ ...plan, soldOut: Boolean(plan.nextSessionAt) && !withSeats.has(String(plan._id)) }));
+  return { items: plans, total, page, limit, totalPages: Math.ceil(total / limit) };
 };
 
 // "2027-10" → { from: 1/10/2027, to: 1/11/2027 } (UTC).

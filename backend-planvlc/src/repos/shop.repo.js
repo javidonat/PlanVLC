@@ -136,6 +136,10 @@ const findFirstUpcomingDate = async (planIds) => {
   return session?.startDateTime ?? null;
 };
 
+// De esos planes, los que tienen alguna sesión próxima con plazas (stock > 0 o sin límite). Los demás están agotados
+const findPlanIdsWithSeats = (planIds) =>
+  Session.distinct("planId", { ...UPCOMING_SESSION(), status: "published", planId: { $in: planIds }, $or: [{ stock: null }, { stock: { $gt: 0 } }] });
+
 // ---------- Detalle ----------
 
 // Cada vez que alguien abre el detalle suma una visita (para el orden "más visitados")
@@ -165,6 +169,6 @@ const findUpcomingSessions = (planId) => {
 export default {
   findCategories, findOrganizers, findVenues,
   findCategoryIdsBySlugs, findOrganizerIdsBySlugs, findVenueIdsBySlugs,
-  findPlans, findPlanIds, findSessionsBetween, findFirstUpcomingDate,
+  findPlans, findPlanIds, findPlanIdsWithSeats, findSessionsBetween, findFirstUpcomingDate,
   findPlanBySlugAndCountView, findPlanIdBySlug, planIsVisible, findUpcomingSessions,
 };

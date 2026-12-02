@@ -46,6 +46,7 @@ export interface ShopPlan {
   coverImage?: ImageRef | null;
   galleryImages?: ImageRef[]; // solo en el detalle
   priceFrom: number; // 0 = gratis
+  soldOut?: boolean; // tiene próximas fechas pero no quedan plazas en ninguna (solo en el listado GET /shop/plans)
   nextSessionAt: string | null;
   minAge: number;
   tags: string[];
