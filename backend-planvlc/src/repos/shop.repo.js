@@ -110,7 +110,8 @@ const findPlans = async ({ page, limit, sort, ...filters }) => {
 // ---------- Calendario ----------
 
 // Sesiones que se pueden elegir (publicadas, activas y que no han empezado)
-const UPCOMING_SESSION = () => ({ status: "published", isActive: true, deletedAt: null, startDateTime: { $gte: new Date() } });
+// (también las completas, "full": salen como agotadas)
+const UPCOMING_SESSION = () => ({ status: { $in: ["published", "full"] }, isActive: true, deletedAt: null, startDateTime: { $gte: new Date() } });
 
 // _id de los planes visibles que cumplen los filtros
 const findPlanIds = (filters) => Plan.distinct("_id", buildPlansFilter(filters));

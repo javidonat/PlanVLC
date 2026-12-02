@@ -35,6 +35,7 @@ export const routes: Routes = [
       { path: 'admin/lugares', canActivate: [adminGuard], loadChildren: () => import('./features/venues/venues.routes').then(m => m.VENUES_ROUTES) },
       { path: 'admin/organizadores', canActivate: [adminGuard], loadChildren: () => import('./features/organizers/organizers.routes').then(m => m.ORGANIZERS_ROUTES) },
       { path: 'admin/pedidos', canActivate: [adminGuard], loadChildren: () => import('./features/orders/orders.routes').then(m => m.ORDER_MANAGEMENT_ROUTES) },
+      { path: 'admin/reservas', canActivate: [adminGuard], loadChildren: () => import('./features/orders/orders.routes').then(m => m.BOOKING_MANAGEMENT_ROUTES) },
       { path: 'admin/opiniones', canActivate: [adminGuard], loadChildren: () => import('./features/reviews/reviews.routes').then(m => m.REVIEWS_ROUTES) },
       { path: 'admin/categorias', canActivate: [adminGuard], loadChildren: () => import('./features/categories/categories.routes').then(m => m.CATEGORIES_ROUTES) },
       { path: 'admin/usuarios', canActivate: [adminGuard], loadChildren: () => import('./features/users/users.routes').then(m => m.USERS_ROUTES) },

@@ -1,11 +1,12 @@
-import { Component, input } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideTicket } from '@lucide/angular';
-import { ORDER_STATUS_LABELS, Order, PAYMENT_STATUS_LABELS } from '../../../../core/models/order.model';
+import { BOOKING_STATUS_LABELS, ORDER_STATUS_LABELS, Order, PAYMENT_STATUS_LABELS } from '../../../../core/models/order.model';
 import { priceText, sessionTimeText } from '../../../shop/utils/shop.utils';
 
 // Un pedido: estado, fecha, total, sus líneas con el código de cada entrada y el pago.
-// Solo UI. showUser: en la gestión de pedidos (admin) se ve también quién lo ha comprado
+// Solo UI. showUser: en la gestión de pedidos (admin) se ve también quién lo ha comprado.
+// canPay: si el pedido está pendiente, cuenta atrás de las plazas apartadas y botón "Pagar ahora" (emite pay)
 @Component({
   selector: 'app-order-card',
   imports: [RouterLink, LucideTicket],
@@ -42,12 +43,29 @@ import { priceText, sessionTimeText } from '../../../shop/utils/shop.utils';
                 <p class="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-marca-50 px-2 py-0.5 font-mono text-xs font-semibold text-marca-700">
                   <svg lucideTicket width="13" height="13"></svg> {{ booking.code }}
                 </p>
+                @if (booking.status !== 'confirmed') {
+                  <span class="ml-2 text-xs font-semibold text-gris-500">{{ bookingLabels[booking.status] }}</span>
+                }
               }
             </div>
             <p class="font-semibold text-gris-900">{{ priceText(item.subtotal) }}</p>
           </li>
         }
       </ul>
+
+      @if (canPay() && order().status === 'pending') {
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3">
+          @if (secondsLeft() > 0) {
+            <p class="text-sm font-semibold text-amber-800">Tus plazas están apartadas: tienes <span class="font-mono">{{ countdown() }}</span> para pagar</p>
+            <button type="button" (click)="pay.emit(order())" [disabled]="paying()"
+              class="rounded-full bg-marca-600 px-5 py-2 text-sm font-semibold text-white hover:bg-marca-700 disabled:opacity-60">
+              {{ paying() ? 'Pagando…' : 'Pagar ahora' }}
+            </button>
+          } @else {
+            <p class="text-sm font-semibold text-amber-800">Se ha acabado el tiempo para pagar: las plazas se han liberado</p>
+          }
+        </div>
+      }
 
       @if (order().payment; as payment) {
         <p class="border-t border-gris-200 pt-3 text-xs text-gris-500">
@@ -60,10 +78,30 @@ import { priceText, sessionTimeText } from '../../../shop/utils/shop.utils';
 export class OrderCard {
   order = input.required<Order>();
   showUser = input(false);
+  canPay = input(false);
+  paying = input(false);
+  pay = output<Order>();
+
+  // Cuenta atrás hasta expiresAt (se actualiza cada segundo)
+  private readonly now = signal(Date.now());
+  readonly secondsLeft = computed(() => {
+    const expiresAt = this.order().bookings.find(booking => booking.expiresAt)?.expiresAt;
+    return expiresAt ? Math.max(0, Math.floor((new Date(expiresAt).getTime() - this.now()) / 1000)) : 0;
+  });
+  readonly countdown = computed(() => {
+    const seconds = this.secondsLeft();
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  });
+
+  constructor() {
+    const timer = setInterval(() => this.now.set(Date.now()), 1000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
 
   readonly priceText = priceText;
   readonly statusLabels = ORDER_STATUS_LABELS;
   readonly paymentLabels = PAYMENT_STATUS_LABELS;
+  readonly bookingLabels = BOOKING_STATUS_LABELS;
 
   bookingFor(orderItemId: string) {
     return this.order().bookings.find(booking => booking.orderItemId === orderItemId) ?? null;

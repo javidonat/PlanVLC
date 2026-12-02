@@ -17,3 +17,12 @@ export const ORDER_MANAGEMENT_ROUTES: Routes = [
     loadComponent: () => import('./pages/order-management-page/order-management-page').then(m => m.OrderManagementPage),
   },
 ];
+
+// Reservas (/admin/reservas, solo admin): listado de reservas con su estado
+export const BOOKING_MANAGEMENT_ROUTES: Routes = [
+  {
+    path: '',
+    title: 'Reservas · PlanVLC',
+    loadComponent: () => import('./pages/booking-management-page/booking-management-page').then(m => m.BookingManagementPage),
+  },
+];

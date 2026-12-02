@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucidePlus } from '@lucide/angular';
 import { EMPTY_SESSION_FILTERS, PlanSessionRef, SESSION_SORTS, Session, SessionListFilters, SessionSort, SessionView } from '../../../../core/models/session.model';
 import { ShopCalendarSession } from '../../../../core/models/shop.model';
-import { LIST_STATES, STATUSES } from '../../../../core/models/status.model';
+import { LIST_STATES, SESSION_STATUSES } from '../../../../core/models/status.model';
 import { AlertService } from '../../../../core/services/alert.service';
 import { PlansService } from '../../../../core/services/plans.service';
 import { SessionsService } from '../../../../core/services/sessions.service';
@@ -48,7 +48,7 @@ export class SessionList implements OnInit {
   private abortController: AbortController | null = null;
 
   readonly planOptions = signal<FilterOption[]>([]);
-  readonly statusOptions: FilterOption[] = STATUSES;
+  readonly statusOptions: FilterOption[] = SESSION_STATUSES;
   readonly stateOptions: FilterOption[] = LIST_STATES.map(s => ({ value: s.value, label: s.label.replace(/os$/, 'as') })); // activas, inactivas...
   readonly sortOptions = SESSION_SORTS;
   readonly viewOptions: ViewOption[] = [

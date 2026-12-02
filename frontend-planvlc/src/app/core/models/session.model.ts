@@ -1,5 +1,5 @@
 import { Plan } from './plan.model';
-import { ListState, Status } from './status.model';
+import { ListState, SessionStatus } from './status.model';
 
 // Una Session es una fecha concreta de un Plan, con su precio, aforo y stock
 // (ej. cada domingo del "Tardeo Ruzafa", cada turno de motos de agua).
@@ -19,7 +19,9 @@ export interface Session {
   currency: string; // 'EUR'
   capacity: number | null; // null = sin límite
   stock: number | null; // plazas libres; null = sin límite; nunca mayor que capacity
-  status: Status;
+  bookedParticipants: number; // plazas vendidas (pagadas)
+  reservedParticipants: number; // plazas apartadas en checkouts sin pagar (caducan a los 15 min)
+  status: SessionStatus;
   isActive: boolean;
   deletedAt: string | null;
   createdAt: string;
@@ -35,7 +37,7 @@ export interface SessionPayload {
   price: number;
   capacity: number | null;
   stock: number | null;
-  status: Status;
+  status: SessionStatus;
 }
 
 // ---------- Listado del panel: filtros, orden, vista y página (van en la URL) ----------
@@ -56,7 +58,7 @@ export type SessionView = 'table' | 'calendar';
 
 export interface SessionListFilters {
   search: string; // contiene el texto en el título del plan o en el SKU
-  status: Status | null;
+  status: SessionStatus | null;
   state: ListState | null;
   plan: string | null; // _id del plan
   sort: SessionSort;

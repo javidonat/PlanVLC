@@ -1,9 +1,11 @@
-// Pedidos (compras). Backend: POST /api/checkout (crea el pedido) y GET /api/orders/me · /api/orders (admin).
-// El checkout convierte el carrito en 4 tablas: Order, OrderItem (líneas), Payment (pago) y Booking (entradas)
+// Pedidos (compras). Backend: POST /api/checkout (crea el pedido), POST /api/orders/:id/pay (lo paga),
+// GET /api/orders/me · /api/orders (admin) y GET /api/bookings (reservas, admin).
+// El checkout convierte el carrito en 4 tablas: Order, OrderItem (líneas), Payment (pago) y Booking (entradas).
+// Las plazas quedan apartadas unos minutos (expiresAt): si no se paga a tiempo, la reserva caduca
 
 export type OrderStatus = 'pending' | 'paid' | 'cancelled';
 export type PaymentStatus = 'pending' | 'paid' | 'failed';
-export type BookingStatus = 'confirmed' | 'cancelled';
+export type BookingStatus = 'pending_payment' | 'confirmed' | 'expired' | 'cancelled';
 
 export interface OrderItem {
   _id: string;
@@ -32,6 +34,16 @@ export interface Booking {
   quantity: number;
   amount: number;
   status: BookingStatus;
+  expiresAt: string | null; // hasta cuándo se puede pagar (pending_payment)
+}
+
+// Una reserva en el listado de reservas (admin): con el usuario, el plan y la fecha
+export interface BookingListItem extends Omit<Booking, 'sessionId'> {
+  orderId: string;
+  userId: { _id: string; name: string; email: string } | null;
+  planId: { _id: string; title: string; slug: string } | null;
+  sessionId: { _id: string; startDateTime: string } | null;
+  createdAt: string;
 }
 
 export interface Order {
@@ -46,5 +58,11 @@ export interface Order {
   bookings: Booking[];
 }
 
-export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = { pending: 'Pendiente', paid: 'Pagado', cancelled: 'Cancelado' };
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = { pending: 'Pendiente de pago', paid: 'Pagado', cancelled: 'Cancelado' };
 export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = { pending: 'Pendiente', paid: 'Cobrado', failed: 'Rechazado' };
+export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
+  pending_payment: 'Pendiente de pago',
+  confirmed: 'Confirmada',
+  expired: 'Caducada',
+  cancelled: 'Cancelada',
+};

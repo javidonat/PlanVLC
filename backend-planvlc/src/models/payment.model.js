@@ -3,8 +3,8 @@ import { PAYMENT_STATUSES } from "./constants.js";
 
 const { Schema } = mongoose;
 
-// Pago de un pedido. De momento es simulado (method: "simulated"): se da por cobrado en el checkout.
-// Cuando haya pasarela de pago, aquí irá su id de operación y el estado que devuelva
+// Pago de un pedido. Nace "pending" en el checkout; lo confirma POST /api/orders/:id/pay (de momento simulado,
+// method: "simulated") o, más adelante, el webhook de Stripe. Si la reserva caduca sin pagar → "failed"
 const paymentSchema = new Schema(
   {
     orderId: { type: Schema.Types.ObjectId, ref: "Order", required: true, unique: true }, // un pago por pedido
@@ -13,6 +13,7 @@ const paymentSchema = new Schema(
     currency: { type: String, default: "EUR" },
     method: { type: String, default: "simulated" },
     status: { type: String, enum: PAYMENT_STATUSES, default: "pending" },
+    settledAt: { type: Date, default: null }, // cuándo se cobró o falló
   },
   { timestamps: true }
 );

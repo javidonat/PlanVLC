@@ -2,6 +2,9 @@
 // (draft = borrador, published = publicado, cancelled = cancelado, finished = finalizado)
 export const STATUSES = ["draft", "published", "cancelled", "finished"];
 
+// Sesión (departure): los mismos + full = completa (todas las plazas vendidas; lo pone el pago confirmado)
+export const SESSION_STATUSES = [...STATUSES, "full"];
+
 // Estados propios de cada entidad. No sustituyen a isActive (interruptor del panel)
 // ni a deletedAt (soft delete): describen la situación real de cada documento.
 
@@ -49,5 +52,6 @@ export const ORDER_STATUSES = ["pending", "paid", "cancelled"];
 // Pago: pending = en curso, paid = cobrado, failed = rechazado
 export const PAYMENT_STATUSES = ["pending", "paid", "failed"];
 
-// Reserva (entradas): confirmed = válida, cancelled = anulada
-export const BOOKING_STATUSES = ["confirmed", "cancelled"];
+// Reserva (entradas): pending_payment = plazas apartadas esperando el pago (caduca a los 15 min),
+// confirmed = pagada y válida, expired = caducada sin pagar (plazas liberadas), cancelled = anulada
+export const BOOKING_STATUSES = ["pending_payment", "confirmed", "expired", "cancelled"];

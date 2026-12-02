@@ -1,6 +1,6 @@
 import { ParamMap, Params } from '@angular/router';
 import { EMPTY_SESSION_FILTERS, SESSION_SORTS, SessionListFilters, SessionSort, SessionView } from '../../../core/models/session.model';
-import { LIST_STATES, ListState, STATUSES, Status } from '../../../core/models/status.model';
+import { LIST_STATES, ListState, SESSION_STATUSES, SessionStatus } from '../../../core/models/status.model';
 
 // Sincronización filtros ⇄ URL del listado de sesiones del panel
 // (/admin/sesiones?search=TARDEO&plan=<id>&status=published&state=active&sort=date_desc&page=2)
@@ -11,12 +11,12 @@ const idFrom = (value: string | null): string | null => (value && /^[a-f\d]{24}$
 // URL → filtros. Lo que no es válido se ignora
 export function sessionFiltersFromUrl(params: ParamMap): SessionListFilters {
   const page = Number(params.get('page'));
-  const status = params.get('status') as Status;
+  const status = params.get('status') as SessionStatus;
   const state = params.get('state') as ListState;
   const sort = params.get('sort') as SessionSort;
   return {
     search: (params.get('search') ?? '').trim().slice(0, 100),
-    status: STATUSES.some(s => s.value === status) ? status : null,
+    status: SESSION_STATUSES.some(s => s.value === status) ? status : null,
     state: LIST_STATES.some(s => s.value === state) ? state : null,
     plan: idFrom(params.get('plan')),
     sort: SESSION_SORTS.some(s => s.value === sort) ? sort : EMPTY_SESSION_FILTERS.sort,

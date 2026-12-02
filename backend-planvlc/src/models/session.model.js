@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { STATUSES } from "./constants.js";
+import { SESSION_STATUSES } from "./constants.js";
 
 const { Schema } = mongoose;
 
@@ -59,10 +59,16 @@ const sessionSchema = new Schema(
         message: "El stock no puede superar el aforo",
       },
     },
+    // Plazas vendidas (pago confirmado) y apartadas (checkout hecho, esperando el pago, como mucho 15 min).
+    // Plazas libres = capacity - bookedParticipants - reservedParticipants (y nunca más que stock).
+    // Solo los cambian el checkout, la confirmación del pago y la expiración, con operaciones atómicas
+    // dentro de transacciones (repos/orders.repo.js)
+    bookedParticipants: { type: Number, min: 0, default: 0 },
+    reservedParticipants: { type: Number, min: 0, default: 0 },
 
     status: {
       type: String,
-      enum: { values: STATUSES, message: "El estado '{VALUE}' no es válido" },
+      enum: { values: SESSION_STATUSES, message: "El estado '{VALUE}' no es válido" },
       default: "published",
     },
     isActive: { type: Boolean, default: true },

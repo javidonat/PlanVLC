@@ -42,7 +42,7 @@ export const itemIssue = (item) => {
   const { sessionId: session, planId: plan } = item;
   if (!session || !plan) return "Este plan ya no existe";
   const planVisible = plan.status === "published" && plan.isActive && !plan.deletedAt;
-  const sessionVisible = session.status === "published" && session.isActive && !session.deletedAt;
+  const sessionVisible = ["published", "full"].includes(session.status) && session.isActive && !session.deletedAt;
   if (!planVisible || !sessionVisible) return "Este plan ya no está a la venta";
   if (new Date(session.startDateTime) < new Date()) return "Esta fecha ya ha pasado";
   if (session.stock !== null && session.stock !== undefined) {

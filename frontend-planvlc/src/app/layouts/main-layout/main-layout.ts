@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { LucideBuilding2, LucideCalendarDays, LucideIdCard, LucideMapPin, LucideMessageSquare, LucideReceipt, LucideShieldCheck, LucideShoppingBag, LucideTags, LucideTicket, LucideUser, LucideUsers } from '@lucide/angular';
+import { LucideBuilding2, LucideCalendarCheck, LucideCalendarDays, LucideIdCard, LucideMapPin, LucideMessageSquare, LucideReceipt, LucideShieldCheck, LucideShoppingBag, LucideTags, LucideTicket, LucideUser, LucideUsers } from '@lucide/angular';
 import { Navbar } from '../../shared/components/navbar/navbar';
 import { Loader } from '../../shared/components/loader/loader';
 import { AuthStore } from '../../core/stores/auth.store';
@@ -10,7 +10,7 @@ import { AuthStore } from '../../core/stores/auth.store';
 // en móvil pasa a ser una fila de pestañas debajo de la barra superior.
 @Component({
   selector: 'app-main-layout',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, LucideTicket, LucideCalendarDays, LucideMapPin, LucideBuilding2, LucideTags, LucideMessageSquare, LucideUsers, LucideIdCard, LucideShieldCheck, LucideUser, LucideShoppingBag, LucideReceipt, Navbar, Loader],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, LucideTicket, LucideCalendarDays, LucideMapPin, LucideBuilding2, LucideTags, LucideMessageSquare, LucideUsers, LucideIdCard, LucideShieldCheck, LucideUser, LucideShoppingBag, LucideReceipt, LucideCalendarCheck, Navbar, Loader],
   template: `
     <app-navbar /><app-loader />
     <aside class="sticky top-16 z-30 flex flex-col border-b border-gris-200 bg-superficie md:fixed md:inset-y-0 md:left-0 md:top-0 md:w-64 md:border-b-0 md:border-r">
@@ -34,6 +34,7 @@ import { AuthStore } from '../../core/stores/auth.store';
         <a routerLink="/admin/opiniones" routerLinkActive="activo" class="menu-link"><svg lucideMessageSquare width="18" height="18"></svg> Opiniones</a>
         <p class="menu-titulo hidden md:block">Ventas</p>
         <a routerLink="/admin/pedidos" routerLinkActive="activo" class="menu-link"><svg lucideReceipt width="18" height="18"></svg> Pedidos</a>
+        <a routerLink="/admin/reservas" routerLinkActive="activo" class="menu-link"><svg lucideCalendarCheck width="18" height="18"></svg> Reservas</a>
         <p class="menu-titulo hidden md:block">Acceso</p>
         <a routerLink="/admin/usuarios" routerLinkActive="activo" class="menu-link"><svg lucideUsers width="18" height="18"></svg> Usuarios</a>
         <a routerLink="/admin/perfiles" routerLinkActive="activo" class="menu-link"><svg lucideIdCard width="18" height="18"></svg> Perfiles</a>

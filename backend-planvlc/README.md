@@ -53,6 +53,7 @@ La URI no cambia (`mongodb://localhost:27017/planvlc`); si quieres, puedes añad
 | `SECRET` | **Obligatoria.** Clave para firmar y verificar los JWT. Larga y aleatoria; nunca se sube a git | *(vacía)* |
 | `JWT_EXPIRES_IN` | Caducidad del access token (`15m`, `1h`...) | `1h` |
 | `REFRESH_TOKEN_DAYS` | Días que dura el refresh token | `7` |
+| `BOOKING_EXPIRATION_MINUTES` | (Opcional) Minutos que se guardan las plazas de un checkout sin pagar | `15` |
 | `NODE_ENV` | (Opcional) Con `production`, Morgan usa el formato `combined` en vez de `dev` | *(no definida)* |
 
 ### Scripts
@@ -117,11 +118,11 @@ MongoDB no necesita crear tablas: la base de datos y las colecciones se crean so
 | `likes` | `Like` | Likes de los usuarios a los planes (uno por usuario y plan) |
 | `carts` | `Cart` | Carrito de cada usuario (uno por usuario, persistente) |
 | `cartitems` | `CartItem` | Líneas del carrito: sesión (fecha) de un plan y cantidad |
-| `idempotency_keys` | `IdempotencyKey` | Claves de idempotencia: la respuesta de cada `POST /api/cart/items` y `POST /api/checkout` por usuario y clave (caducan a las 24 h) |
+| `idempotency_keys` | `IdempotencyKey` | Claves de idempotencia: la respuesta de cada `POST /api/cart/items`, `POST /api/checkout` y `POST /api/orders/:id/pay` por usuario y clave (caducan a las 24 h) |
 | `orders` | `Order` | Pedidos: `userId`, `amount` (total), `currency`, `status` (`pending`, `paid`, `cancelled`) |
 | `order_items` | `OrderItem` | Líneas del pedido: la variante (`sessionId`), `quantity` y una copia del `price`, el título y la fecha al comprar |
 | `payments` | `Payment` | Pago del pedido (uno por pedido): `amount`, `method` (`simulated` de momento), `status` (`pending`, `paid`, `failed`) |
-| `bookings` | `Booking` | Reservas (las entradas): una por línea del pedido con su `code`, `quantity`, `amount` y `status` (`confirmed`, `cancelled`) |
+| `bookings` | `Booking` | Reservas (las entradas): una por línea del pedido con su `code`, `quantity`, `amount`, `expiresAt` (hasta cuándo se puede pagar) y `status` (`pending_payment`, `confirmed`, `expired`, `cancelled`) |
 
 ### Relaciones
 
@@ -217,6 +218,11 @@ Se **embebe** (dentro del propio documento) solo lo pequeño que no se reutiliza
 | `currency` | String | No | Por defecto `EUR` |
 | `capacity` | Number | No | Aforo total. `null` = sin límite |
 | `stock` | Number | No | Plazas disponibles. `null` = sin límite. No puede superar `capacity` |
+| `bookedParticipants` | Number | No | Plazas vendidas (pagadas). Por defecto `0`. Las mueve el pago, no el panel |
+| `reservedParticipants` | Number | No | Plazas apartadas en checkouts sin pagar (caducan a los 15 min). Por defecto `0` |
+| `status` | String | No | `draft`, `published`, `cancelled`, `finished` o `full` (completa: la pone el pago al venderse todo el aforo). Por defecto `published` |
+
+Plazas libres = `capacity - bookedParticipants - reservedParticipants` (y nunca más que `stock`).
 
 ### Datos de ejemplo (seed)
 
@@ -349,8 +355,8 @@ Las dos son `sameSite: lax` (protege de CSRF) y `secure` en producción (solo HT
 | `GET /api/comments/summary` | Solo `admin` |
 | `POST/DELETE /api/likes`, `GET /api/likes/me` | Cualquier usuario logueado (sobre sus propios likes) |
 | `/api/cart/*` | Cualquier usuario logueado (solo su propio carrito) |
-| `POST /api/checkout`, `GET /api/orders/me` | Cualquier usuario logueado (solo sus propios pedidos) |
-| `GET /api/orders` | Solo `admin` |
+| `POST /api/checkout`, `POST /api/orders/:id/pay`, `GET /api/orders/me` | Cualquier usuario logueado (solo sus propios pedidos) |
+| `GET /api/orders`, `GET /api/bookings` | Solo `admin` |
 | Resto | Abiertas (sin cambios por ahora) |
 
 ## Endpoints (`comments`): opiniones de los planes
@@ -415,21 +421,33 @@ El carrito va separado de los pedidos y no guarda precios: al comprar, el checko
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| POST | `/api/checkout` | Logueado. Cabecera **`Idempotency-Key`** obligatoria (si se repite, no se compra dos veces). Convierte tu carrito en un pedido → `201` con el pedido completo |
+| POST | `/api/checkout` | Logueado. Cabecera **`Idempotency-Key`** obligatoria (si se repite, no se compra dos veces). Convierte tu carrito en un pedido pendiente de pago y aparta las plazas 15 minutos → `201` con el pedido completo |
+| POST | `/api/orders/:id/pay` | Logueado (solo tu pedido). Cabecera **`Idempotency-Key`** obligatoria. Paga el pedido (pago simulado) → `200`. Si ya estaba pagado → `200` "Este pedido ya estaba pagado" (no cobra dos veces). Si ha caducado → `409` |
 | GET | `/api/orders/me` | Logueado. Tus pedidos ("Mis compras"), los más nuevos primero. Opcional: `page`, `limit` |
 | GET | `/api/orders` | Solo admin. Todos los pedidos con el usuario (`userId: { name, email }`). Opcional: `status`, `page`, `limit` |
+| GET | `/api/bookings` | Solo admin. Listado de reservas con el usuario, el plan y la fecha. Opcional: `status`, `page`, `limit` |
 
 Cada pedido viene con sus líneas, su pago y sus reservas: `{ _id, userId, amount, currency, status, createdAt, items: [...], payment, bookings: [...] }`.
 
-**Checkout** (`services/orders.service.js`): todo va en **una transacción** que empieza bloqueando el carrito (igual que los cambios del carrito). Si falla cualquier paso, MongoDB deshace todo y el carrito queda como estaba:
-1. Validar: el carrito del usuario tiene líneas (si no → `400 Tu carrito está vacío`) y todas se pueden comprar (si alguna no → `409` con el motivo).
-2. Descontar las plazas de cada sesión con una operación atómica condicionada (`updateOne({ _id, stock: { $gte: cantidad } }, { $inc: { stock: -cantidad } })`): si otra compra se ha llevado las plazas → `409` y no se vende de más. Las sesiones sin límite (`stock: null`) no se tocan.
-3. Crear el `Order` (`pending`) y sus `OrderItems` con el precio de ahora.
-4. Crear el `Payment` (simulado: `paid`) y pasar el pedido a `paid`.
-5. Crear los `Bookings` (una reserva por línea con su código, ej. `PVLC-3F9A1C2B`).
-6. Vaciar el carrito.
+Hay tres flujos (`services/orders.service.js`) y cada uno va en **una transacción**: si falla cualquier paso, MongoDB deshace todo.
 
-**Fase futura (pasarela de pago)**: el `Payment` se creará `pending`, la pasarela confirmará el cobro y entonces el pedido pasará a `paid` (o a `cancelled` si se rechaza, devolviendo las plazas).
+**1. Checkout** (`POST /api/checkout`). Empieza bloqueando el carrito (igual que los cambios del carrito):
+1. Validar: el carrito tiene líneas (si no → `400`) y todas se pueden comprar: usuario activo (ya lo comprueba `authenticate`), sesión publicada, activa y futura, cantidad válida (1 a 10) y plazas suficientes (si no → `409` con el motivo).
+2. Apartar las plazas de cada sesión en **una operación atómica** con la condición en el filtro (`reserveSeats` en `repos/orders.repo.js`): solo si `capacity - bookedParticipants - reservedParticipants >= cantidad` (y `stock >= cantidad`) → `reservedParticipants += cantidad` y `stock -= cantidad`. Si otra compra se ha llevado las plazas → `409` y no hay overbooking.
+3. Crear el `Order` (`pending`), sus `OrderItems` con el precio de ahora, el `Payment` (`pending`) y los `Bookings` (`pending_payment`, con `expiresAt` = ahora + 15 min y su código, ej. `PVLC-3F9A1C2B`).
+4. Vaciar el carrito.
+
+**2. Confirmación del pago** (`confirmPayment`, la usa `POST /api/orders/:id/pay` y la podrá usar el webhook de Stripe):
+1. Idempotencia: `payment` `pending` → `paid` en una sola operación condicionada. Si ya estaba `paid`, no hace nada más (no suma las plazas dos veces).
+2. `order` `pending` → `paid`.
+3. `bookings` `pending_payment` → `confirmed`, solo si no han caducado (si no → `409` y se deshace también el pago).
+4. Plazas apartadas → vendidas: `bookedParticipants += n`, `reservedParticipants -= n`. Si se llena el aforo, la sesión pasa a `full`.
+
+**3. Expiración** (`services/expiration.job.js`, se ejecuta al arrancar y cada minuto): las reservas `pending_payment` con `expiresAt` pasado → `booking` `expired`, `order` `cancelled`, `payment` `failed` y se liberan las plazas (`reservedParticipants -= n`, `stock += n`).
+
+**Concurrencia**: MongoDB no tiene `SERIALIZABLE` ni `SELECT ... FOR UPDATE`, así que las plazas nunca se comprueban con `find()` → validar → `save()`: cada cambio es una operación atómica condicionada. Los cambios de estado también lo son (`pending` → `paid` solo si sigue `pending`), así un pago y una expiración a la vez no pueden pisarse.
+
+**Reintentos** (`repos/utils/transaction.util.js`): si dos transacciones chocan (`TransientTransactionError`), se reintenta hasta **3 veces** con espera exponencial (100, 200 y 400 ms). Si sigue fallando → `409` "Hay mucha gente comprando a la vez. Vuelve a intentarlo en unos segundos".
 
 ## Endpoints (`profiles`)
 

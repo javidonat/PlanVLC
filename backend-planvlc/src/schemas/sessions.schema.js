@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { STATUSES } from "../models/constants.js";
+import { SESSION_STATUSES } from "../models/constants.js";
 import { listShape, queryEnum, queryId, querySort } from "./list.schema.js";
 
 // Esquemas de validación de las rutas de sesiones (Zod).
@@ -34,7 +34,7 @@ const optional = {
     .optional(),
   capacity: limit("El aforo debe ser un número entero", "El aforo no puede ser negativo"),
   stock: limit("El stock debe ser un número entero", "El stock no puede ser negativo"),
-  status: z.enum(STATUSES, { error: (issue) => `El estado '${issue.input}' no es válido` }).optional(),
+  status: z.enum(SESSION_STATUSES, { error: (issue) => `El estado '${issue.input}' no es válido` }).optional(),
 };
 
 // Reglas entre campos: la fecha de fin, después de la de inicio; el stock, como mucho el aforo.
@@ -54,7 +54,7 @@ export const SESSION_SORTS = ["date", "date_desc", "recent", "price_asc", "price
 // search busca en el título del plan y en el SKU. Con month (AAAA-MM) devuelve todas las sesiones de ese mes (vista calendario)
 export const listSessionsQuerySchema = z.object({
   ...listShape,
-  status: queryEnum(STATUSES, "El estado"),
+  status: queryEnum(SESSION_STATUSES, "El estado"),
   plan: queryId("El plan no es válido").optional(),
   month: z.string({ error: "El mes no es válido" }).regex(/^\d{4}-(0[1-9]|1[0-2])$/, "El mes debe tener el formato AAAA-MM").optional(),
   sort: querySort(SESSION_SORTS),

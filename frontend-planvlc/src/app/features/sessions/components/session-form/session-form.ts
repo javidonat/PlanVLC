@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, input, output } from '@angular/cor
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Plan } from '../../../../core/models/plan.model';
 import { Session, SessionPayload } from '../../../../core/models/session.model';
-import { STATUSES, Status } from '../../../../core/models/status.model';
+import { SESSION_STATUSES, SessionStatus } from '../../../../core/models/status.model';
 import { fromLocalInput, planTitle, toLocalInput } from '../../utils/sessions.utils';
 import { refId } from '../../../plans/utils/plans.utils';
 
@@ -31,7 +31,7 @@ export class SessionForm {
   cancelClick = output<void>();
 
   private readonly fb = inject(FormBuilder);
-  readonly statuses = STATUSES;
+  readonly statuses = SESSION_STATUSES;
   readonly editMode = computed(() => !!this.session());
   readonly planTitle = planTitle;
 
@@ -44,7 +44,7 @@ export class SessionForm {
       price: [0, [Validators.required, Validators.min(0)]],
       capacity: [null as number | null, [Validators.min(0), Validators.pattern(/^\d+$/)]],
       stock: [null as number | null, [Validators.min(0), Validators.pattern(/^\d+$/)]],
-      status: ['published' as Status, [Validators.required]],
+      status: ['published' as SessionStatus, [Validators.required]],
     },
     { validators: [rulesValidator] }
   );

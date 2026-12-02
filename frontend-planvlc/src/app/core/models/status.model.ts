@@ -8,8 +8,13 @@ export const STATUSES: { value: Status; label: string }[] = [
   { value: 'finished', label: 'Finalizado' },
 ];
 
-export function statusLabel(status: Status): string {
-  return STATUSES.find(s => s.value === status)?.label ?? status;
+// Una sesión además puede estar "full" (completa): la pone el backend al venderse todo el aforo
+export type SessionStatus = Status | 'full';
+
+export const SESSION_STATUSES: { value: SessionStatus; label: string }[] = [...STATUSES, { value: 'full', label: 'Completa' }];
+
+export function statusLabel(status: SessionStatus): string {
+  return SESSION_STATUSES.find(s => s.value === status)?.label ?? status;
 }
 
 // Disponibilidad en los listados del panel (?state=active). null = todos

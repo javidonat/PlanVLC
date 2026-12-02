@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AlertService } from '../../../../core/services/alert.service';
 import { Order } from '../../../../core/models/order.model';
 import { EMPTY_PAGINATION, Pagination } from '../../../../core/models/api.model';
 import { OrdersService } from '../../../../core/services/orders.service';
@@ -10,7 +11,8 @@ import { Pagination as PaginationControl } from '../../../../shared/components/p
 import { OrderCard } from '../../components/order-card/order-card';
 
 // Mis compras (/perfil/compras): los pedidos del usuario de la sesión, los más nuevos primero,
-// con sus entradas (código de cada reserva) y el pago
+// con sus entradas (código de cada reserva) y el pago. Un pedido pendiente se paga desde aquí
+// antes de que caduque la reserva
 @Component({
   selector: 'app-my-orders-page',
   imports: [RouterLink, SkeletonLoader, ErrorState, PaginationControl, OrderCard],
@@ -35,7 +37,7 @@ import { OrderCard } from '../../components/order-card/order-card';
       } @else {
         <div class="space-y-4">
           @for (order of orders(); track order._id) {
-            <app-order-card [order]="order" />
+            <app-order-card [order]="order" [canPay]="true" [paying]="payingId() === order._id" (pay)="onPay($event)" />
           }
         </div>
         <app-pagination [page]="pagination().page" [totalPages]="pagination().totalPages" (pageChange)="load($event)" />
@@ -45,11 +47,15 @@ import { OrderCard } from '../../components/order-card/order-card';
 })
 export class MyOrdersPage implements OnInit {
   private readonly service = inject(OrdersService);
+  private readonly alerts = inject(AlertService);
+  // Una Idempotency-Key por pedido: si se pulsa dos veces o se reintenta, no se cobra dos veces
+  private readonly payKeys = new Map<string, string>();
 
   readonly orders = signal<Order[]>([]);
   readonly pagination = signal<Pagination>(EMPTY_PAGINATION);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
+  readonly payingId = signal<string | null>(null);
 
   ngOnInit(): void {
     void this.load(1);
@@ -66,6 +72,23 @@ export class MyOrdersPage implements OnInit {
       this.error.set(apiError(error).message);
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  async onPay(order: Order): Promise<void> {
+    if (this.payingId()) return;
+    if (!this.payKeys.has(order._id)) this.payKeys.set(order._id, crypto.randomUUID());
+    try {
+      this.payingId.set(order._id);
+      const res = await this.service.pay(order._id, this.payKeys.get(order._id)!);
+      this.payKeys.delete(order._id);
+      this.alerts.success(res.message ?? '¡Pago realizado!');
+    } catch (error) {
+      // El interceptor ya muestra el error (reserva caducada...). Si el backend ha respondido, la clave ya no sirve
+      if (apiError(error).status) this.payKeys.delete(order._id);
+    } finally {
+      this.payingId.set(null);
+      await this.load(this.pagination().page);
     }
   }
 }
