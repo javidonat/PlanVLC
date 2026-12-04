@@ -9,9 +9,9 @@ export const listOrdersQuerySchema = z.object({
   limit: listShape.limit,
 });
 
-// POST /api/orders/:id/pay
-export const orderParamsSchema = z.object({
-  id: z.string().regex(/^[a-f\d]{24}$/i, "El pedido no es válido"),
+// POST /api/payments/:orderId/intent y /confirm
+export const paymentParamsSchema = z.object({
+  orderId: z.string().regex(/^[a-f\d]{24}$/i, "El pedido no es válido"),
 });
 
 // GET /api/bookings?status=&page=&limit= (admin)

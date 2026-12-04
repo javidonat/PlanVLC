@@ -83,6 +83,18 @@ const settlePayment = (paymentId, status, session) =>
     { new: true, session }
   ).lean();
 
+// Guarda el PaymentIntent de Stripe en el pago, solo si sigue pendiente y no tenía otro (un único intent por pedido).
+// Devuelve el pago actualizado, o null si no se ha podido
+const attachPaymentIntent = (paymentId, stripePaymentIntentId, idempotencyKey) =>
+  Payment.findOneAndUpdate(
+    { _id: paymentId, status: "pending", stripePaymentIntentId: { $in: [null, stripePaymentIntentId] } },
+    { $set: { stripePaymentIntentId, idempotencyKey, method: "card" } },
+    { new: true }
+  ).lean();
+
+// Pagos de esos pedidos (al caducar, para cancelar en Stripe sus PaymentIntents)
+const findPaymentsByOrders = (orderIds) => Payment.find({ orderId: { $in: orderIds } }).lean();
+
 const findPaymentById = (paymentId, session = null) => Payment.findById(paymentId).session(session).lean();
 const findPaymentByOrder = (orderId, session = null) => Payment.findOne({ orderId }).session(session).lean();
 const findOrderById = (orderId, session = null) => Order.findById(orderId).session(session).lean();
@@ -150,7 +162,7 @@ const findBookings = async ({ status, page, limit }) => {
 export default {
   reserveSeats, confirmSeats, releaseSeats,
   createOrder, createOrderItems, createPayment, createBookings, bookingCode,
-  updateOrderStatus, settlePayment, findPaymentById, findPaymentByOrder, findOrderById, findBookingsByOrder,
+  updateOrderStatus, settlePayment, attachPaymentIntent, findPaymentsByOrders, findPaymentById, findPaymentByOrder, findOrderById, findBookingsByOrder,
   confirmBookings, expireBookings, findExpiredOrderIds,
   findOrders, findOrderDetails, findBookings,
 };

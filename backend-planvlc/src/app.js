@@ -20,6 +20,7 @@ import commentsRoutes from "./routes/comments.routes.js";
 import likesRoutes from "./routes/likes.routes.js";
 import cartRoutes from "./routes/cart.routes.js";
 import checkoutRoutes from "./routes/checkout.routes.js";
+import paymentsRoutes from "./routes/payments.routes.js";
 import ordersRoutes from "./routes/orders.routes.js";
 import bookingsRoutes from "./routes/bookings.routes.js";
 
@@ -48,6 +49,7 @@ app.use("/api/likes", likesRoutes);
 app.use("/api/cart", cartRoutes);
 // Compra: el carrito se convierte en pedido (checkout) y se consultan los pedidos
 app.use("/api/checkout", checkoutRoutes);
+app.use("/api/payments", paymentsRoutes); // pago con Stripe
 app.use("/api/orders", ordersRoutes);
 app.use("/api/bookings", bookingsRoutes);
 app.use("/api/plans", plansRoutes);

@@ -33,7 +33,7 @@ import { priceText } from '../../../shop/utils/shop.utils';
           <svg lucideLock width="17" height="17"></svg> Finalizar compra
         }
       </button>
-      <p class="mt-2 text-center text-xs text-gris-500">Pago simulado: de momento no se cobra nada.</p>
+      <p class="mt-2 text-center text-xs text-gris-500">Pago seguro con tarjeta a través de Stripe.</p>
       <button type="button" (click)="clear.emit()" [disabled]="busy() || paying()"
         class="mt-2 flex w-full items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-gris-600 transition hover:bg-red-50 hover:text-red-700 disabled:opacity-50">
         <svg lucideTrash2 width="16" height="16"></svg> Vaciar carrito

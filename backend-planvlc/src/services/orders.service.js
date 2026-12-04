@@ -11,7 +11,7 @@ import { listLimit, toList } from "./utils/list.util.js";
 //
 //   1. Checkout (POST /api/checkout): aparta las plazas (reservedParticipants += n) y deja todo pendiente:
 //      booking "pending_payment" (caduca en 15 min), order "pending", payment "pending". El carrito se vacía.
-//   2. Pago (POST /api/orders/:id/pay, y en el futuro el webhook de Stripe → confirmPayment):
+//   2. Pago (Stripe: POST /api/payments/:orderId/confirm en payments.service.js, y en el futuro el webhook → confirmPayment):
 //      payment "paid", order "paid", plazas apartadas → vendidas (bookedParticipants += n,
 //      reservedParticipants -= n; si se llena, la sesión pasa a "full") y booking "confirmed".
 //   3. Expiración (cada minuto, services/expiration.job.js): reservas sin pagar pasados los 15 min →
@@ -88,7 +88,8 @@ const checkout = async (user) => {
   return getOrder(orderId);
 };
 
-// Confirmación del pago. La usará también el webhook de Stripe (con el pago de la pasarela).
+// Confirmación del pago. La usa payments.service.js cuando Stripe dice que el PaymentIntent está cobrado
+// (y la podrá usar el webhook de Stripe).
 // Idempotente: si el pago ya estaba cobrado no vuelve a hacer nada (no suma las plazas dos veces)
 // y devuelve alreadyPaid: true. Todo en una transacción
 export const confirmPayment = async (paymentId) =>
@@ -123,16 +124,6 @@ export const confirmPayment = async (paymentId) =>
     return { orderId: payment.orderId, alreadyPaid: false };
   });
 
-// POST /api/orders/:id/pay → pago (simulado) del pedido. Solo su dueño
-const payOrder = async (user, orderId) => {
-  const order = await ordersRepo.findOrderById(orderId);
-  if (!order || String(order.userId) !== String(user.id)) throw new AppError("Pedido no encontrado", 404);
-  const payment = await ordersRepo.findPaymentByOrder(orderId);
-  if (!payment) throw new AppError("Este pedido no tiene pago", 404);
-  const { alreadyPaid } = await confirmPayment(payment._id);
-  return { alreadyPaid, order: await getOrder(orderId) };
-};
-
 // Expiración de un pedido sin pagar: booking → expired, order → cancelled, payment → failed y se liberan
 // las plazas apartadas. Si entretanto se ha pagado (o ya estaba caducado) no hace nada. true si lo ha caducado
 export const expireOrder = async (orderId) =>
@@ -151,17 +142,17 @@ export const expireOrder = async (orderId) =>
     return true;
   });
 
-// Caduca todos los pedidos con reservas sin pagar pasado el plazo. Devuelve cuántos
+// Caduca todos los pedidos con reservas sin pagar pasado el plazo. Devuelve los que ha caducado
 export const expirePendingOrders = async () => {
-  let expired = 0;
+  const expired = [];
   for (const orderId of await ordersRepo.findExpiredOrderIds()) {
-    if (await expireOrder(orderId)) expired++;
+    if (await expireOrder(orderId)) expired.push(orderId);
   }
   return expired;
 };
 
 // Un pedido con sus líneas, su pago y sus reservas
-const getOrder = async (orderId) => (await withDetails(await ordersRepo.findOrders({ orderId }))).items[0];
+export const getOrder = async (orderId) => (await withDetails(await ordersRepo.findOrders({ orderId }))).items[0];
 
 // Junta a cada pedido sus líneas, su pago y sus reservas
 const withDetails = async (result) => {
@@ -199,4 +190,4 @@ const getAllBookings = async (query) => {
   return toList(await ordersRepo.findBookings({ status: query.status, page: query.page, limit }), query.page, limit);
 };
 
-export default { checkout, payOrder, getMyOrders, getAllOrders, getAllBookings };
+export default { checkout, getMyOrders, getAllOrders, getAllBookings };

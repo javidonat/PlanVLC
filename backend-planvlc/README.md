@@ -53,6 +53,7 @@ La URI no cambia (`mongodb://localhost:27017/planvlc`); si quieres, puedes añad
 | `SECRET` | **Obligatoria.** Clave para firmar y verificar los JWT. Larga y aleatoria; nunca se sube a git | *(vacía)* |
 | `JWT_EXPIRES_IN` | Caducidad del access token (`15m`, `1h`...) | `1h` |
 | `REFRESH_TOKEN_DAYS` | Días que dura el refresh token | `7` |
+| `STRIPE_SECRET_KEY` | Clave **secreta** de Stripe en modo de prueba (`sk_test_...`, Dashboard → Developers → API keys). Sin ella todo funciona menos el pago (`503`). Nunca se sube a git | *(vacía)* |
 | `BOOKING_EXPIRATION_MINUTES` | (Opcional) Minutos que se guardan las plazas de un checkout sin pagar | `15` |
 | `NODE_ENV` | (Opcional) Con `production`, Morgan usa el formato `combined` en vez de `dev` | *(no definida)* |
 
@@ -118,10 +119,10 @@ MongoDB no necesita crear tablas: la base de datos y las colecciones se crean so
 | `likes` | `Like` | Likes de los usuarios a los planes (uno por usuario y plan) |
 | `carts` | `Cart` | Carrito de cada usuario (uno por usuario, persistente) |
 | `cartitems` | `CartItem` | Líneas del carrito: sesión (fecha) de un plan y cantidad |
-| `idempotency_keys` | `IdempotencyKey` | Claves de idempotencia: la respuesta de cada `POST /api/cart/items`, `POST /api/checkout` y `POST /api/orders/:id/pay` por usuario y clave (caducan a las 24 h) |
+| `idempotency_keys` | `IdempotencyKey` | Claves de idempotencia: la respuesta de cada `POST /api/cart/items`, `POST /api/checkout` y `POST /api/payments/:orderId/confirm` por usuario y clave (caducan a las 24 h) |
 | `orders` | `Order` | Pedidos: `userId`, `amount` (total), `currency`, `status` (`pending`, `paid`, `cancelled`) |
 | `order_items` | `OrderItem` | Líneas del pedido: la variante (`sessionId`), `quantity` y una copia del `price`, el título y la fecha al comprar |
-| `payments` | `Payment` | Pago del pedido (uno por pedido): `amount`, `method` (`simulated` de momento), `status` (`pending`, `paid`, `failed`) |
+| `payments` | `Payment` | Pago del pedido (uno por pedido): `amount`, `method` (`card`), `status` (`pending`, `paid`, `failed`), `stripePaymentIntentId` (su PaymentIntent de Stripe, uno por pedido) e `idempotencyKey` (la clave con la que se creó en Stripe) |
 | `bookings` | `Booking` | Reservas (las entradas): una por línea del pedido con su `code`, `quantity`, `amount`, `expiresAt` (hasta cuándo se puede pagar) y `status` (`pending_payment`, `confirmed`, `expired`, `cancelled`) |
 
 ### Relaciones
@@ -355,7 +356,8 @@ Las dos son `sameSite: lax` (protege de CSRF) y `secure` en producción (solo HT
 | `GET /api/comments/summary` | Solo `admin` |
 | `POST/DELETE /api/likes`, `GET /api/likes/me` | Cualquier usuario logueado (sobre sus propios likes) |
 | `/api/cart/*` | Cualquier usuario logueado (solo su propio carrito) |
-| `POST /api/checkout`, `POST /api/orders/:id/pay`, `GET /api/orders/me` | Cualquier usuario logueado (solo sus propios pedidos) |
+| `POST /api/checkout`, `GET /api/orders/me` | Cualquier usuario logueado (solo sus propios pedidos) |
+| `POST /api/payments/:orderId/intent` y `/confirm` | Solo rol `user` (solo sus propios pedidos) |
 | `GET /api/orders`, `GET /api/bookings` | Solo `admin` |
 | Resto | Abiertas (sin cambios por ahora) |
 
@@ -422,7 +424,8 @@ El carrito va separado de los pedidos y no guarda precios: al comprar, el checko
 | Método | Ruta | Descripción |
 |---|---|---|
 | POST | `/api/checkout` | Logueado. Cabecera **`Idempotency-Key`** obligatoria (si se repite, no se compra dos veces). Convierte tu carrito en un pedido pendiente de pago y aparta las plazas 15 minutos → `201` con el pedido completo |
-| POST | `/api/orders/:id/pay` | Logueado (solo tu pedido). Cabecera **`Idempotency-Key`** obligatoria. Paga el pedido (pago simulado) → `200`. Si ya estaba pagado → `200` "Este pedido ya estaba pagado" (no cobra dos veces). Si ha caducado → `409` |
+| POST | `/api/payments/:orderId/intent` | Rol `user` (solo tu pedido pendiente). Crea o reutiliza el **PaymentIntent** de Stripe del pedido → `200 { clientSecret, status }` (`status: "paid"` si ya estaba pagado, `"free"` si es gratis). Si ha caducado → `409` |
+| POST | `/api/payments/:orderId/confirm` | Rol `user`. Cabecera **`Idempotency-Key`** obligatoria. Consulta el PaymentIntent en Stripe y, si está cobrado, confirma el pedido → `200`. Si ya estaba pagado → `200` "Este pedido ya estaba pagado". Sin cobrar → `402`. Caducado → `409` |
 | GET | `/api/orders/me` | Logueado. Tus pedidos ("Mis compras"), los más nuevos primero. Opcional: `page`, `limit` |
 | GET | `/api/orders` | Solo admin. Todos los pedidos con el usuario (`userId: { name, email }`). Opcional: `status`, `page`, `limit` |
 | GET | `/api/bookings` | Solo admin. Listado de reservas con el usuario, el plan y la fecha. Opcional: `status`, `page`, `limit` |
@@ -437,13 +440,19 @@ Hay tres flujos (`services/orders.service.js`) y cada uno va en **una transacci�
 3. Crear el `Order` (`pending`), sus `OrderItems` con el precio de ahora, el `Payment` (`pending`) y los `Bookings` (`pending_payment`, con `expiresAt` = ahora + 15 min y su código, ej. `PVLC-3F9A1C2B`).
 4. Vaciar el carrito.
 
-**2. Confirmación del pago** (`confirmPayment`, la usa `POST /api/orders/:id/pay` y la podrá usar el webhook de Stripe):
+**2. Confirmación del pago** (`confirmPayment`, la usa `POST /api/payments/:orderId/confirm` cuando Stripe dice que está cobrado, y la podrá usar el webhook de Stripe):
 1. Idempotencia: `payment` `pending` → `paid` en una sola operación condicionada. Si ya estaba `paid`, no hace nada más (no suma las plazas dos veces).
 2. `order` `pending` → `paid`.
 3. `bookings` `pending_payment` → `confirmed`, solo si no han caducado (si no → `409` y se deshace también el pago).
 4. Plazas apartadas → vendidas: `bookedParticipants += n`, `reservedParticipants -= n`. Si se llena el aforo, la sesión pasa a `full`.
 
-**3. Expiración** (`services/expiration.job.js`, se ejecuta al arrancar y cada minuto): las reservas `pending_payment` con `expiresAt` pasado → `booking` `expired`, `order` `cancelled`, `payment` `failed` y se liberan las plazas (`reservedParticipants -= n`, `stock += n`).
+**3. Expiración** (`services/expiration.job.js`, se ejecuta al arrancar y cada minuto): las reservas `pending_payment` con `expiresAt` pasado → `booking` `expired`, `order` `cancelled`, `payment` `failed` y se liberan las plazas (`reservedParticipants -= n`, `stock += n`). Después se cancela su PaymentIntent en Stripe para que ya no se pueda cobrar.
+
+**Pago con Stripe** (`services/payments.service.js`): Stripe es **solo la capa de pago**. No cambia la lógica de pedidos ni recalcula importes, y el backend es el único que decide los estados:
+1. `POST /api/payments/:orderId/intent`: valida que el pedido es tuyo, está `pending` y no ha caducado, y crea el PaymentIntent con el `amount` ya calculado en el checkout (en céntimos). Se crea con la idempotency key `planvlc-order-<orderId>` y se guarda en el `Payment` (`stripePaymentIntentId`, `idempotencyKey`): **un único PaymentIntent por pedido**. Si ya existe (doble click, refresh, reintento) se reutiliza. Los pedidos gratis no pasan por Stripe.
+2. El frontend cobra la tarjeta con Stripe.js (`stripe.confirmCardPayment(clientSecret)`): la tarjeta nunca pasa por nuestro backend.
+3. `POST /api/payments/:orderId/confirm`: consulta el PaymentIntent **en Stripe** (no se fía del frontend) y solo si está `succeeded`, es de ese pedido y el importe cobrado coincide, ejecuta `confirmPayment` (idempotente y en una transacción). Si Stripe cobró pero la reserva ya había caducado, se devuelve el dinero (refund) → `409`.
+4. Preparado para el webhook: `settleIntent(payment, paymentIntent)` hace la comprobación y la confirmación, y el webhook `payment_intent.succeeded` podrá llamarlo igual.
 
 **Concurrencia**: MongoDB no tiene `SERIALIZABLE` ni `SELECT ... FOR UPDATE`, así que las plazas nunca se comprueban con `find()` → validar → `save()`: cada cambio es una operación atómica condicionada. Los cambios de estado también lo son (`pending` → `paid` solo si sigue `pending`), así un pago y una expiración a la vez no pueden pisarse.
 

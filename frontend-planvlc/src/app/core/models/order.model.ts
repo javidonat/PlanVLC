@@ -1,4 +1,4 @@
-// Pedidos (compras). Backend: POST /api/checkout (crea el pedido), POST /api/orders/:id/pay (lo paga),
+// Pedidos (compras). Backend: POST /api/checkout (crea el pedido), /api/payments/:orderId (lo paga con Stripe),
 // GET /api/orders/me · /api/orders (admin) y GET /api/bookings (reservas, admin).
 // El checkout convierte el carrito en 4 tablas: Order, OrderItem (líneas), Payment (pago) y Booking (entradas).
 // Las plazas quedan apartadas unos minutos (expiresAt): si no se paga a tiempo, la reserva caduca
@@ -22,7 +22,7 @@ export interface Payment {
   _id: string;
   amount: number;
   currency: string;
-  method: string; // "simulated" hasta que haya pasarela de pago
+  method: string; // "card" (Stripe)
   status: PaymentStatus;
 }
 

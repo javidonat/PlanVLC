@@ -117,7 +117,7 @@ export class CartPage implements OnInit {
   async onCheckout(): Promise<void> {
     if (this.paying()) return;
     const total = this.store.total();
-    const confirmed = await this.alerts.confirm('Finalizar compra', `Vas a reservar ${this.store.totalItems()} ${this.store.totalItems() === 1 ? 'entrada' : 'entradas'} por ${new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(total)}. Las plazas se guardan 15 minutos: después paga desde Mis compras (pago simulado).`, 'Reservar');
+    const confirmed = await this.alerts.confirm('Finalizar compra', `Vas a reservar ${this.store.totalItems()} ${this.store.totalItems() === 1 ? 'entrada' : 'entradas'} por ${new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(total)}. Las plazas se guardan 15 minutos para que pagues con tarjeta.`, 'Reservar');
     if (!confirmed) return;
     try {
       this.paying.set(true);
@@ -126,7 +126,7 @@ export class CartPage implements OnInit {
       this.pendingCheckoutKey = null;
       this.alerts.success(res.message ?? 'Plazas reservadas');
       this.store.setCart((await this.cartService.get()).data); // el carrito ya está vacío
-      void this.router.navigate(['/perfil/compras']);
+      void this.router.navigate(['/perfil/compras'], { queryParams: { pagar: res.data._id } }); // abre el pago de este pedido
     } catch (error) {
       // El interceptor ya muestra el error (sin plazas, carrito vacío...). Si el backend ha respondido, la clave
       // ya no sirve y se recarga el carrito; si no (red o timeout) se guarda para el reintento

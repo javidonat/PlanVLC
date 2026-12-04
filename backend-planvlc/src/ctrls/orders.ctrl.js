@@ -30,16 +30,6 @@ const getAllOrders = async (req, res, next) => {
   }
 };
 
-// POST /api/orders/:id/pay → pago simulado. Si ya estaba pagado, 200 sin volver a cobrar
-const postPay = async (req, res, next) => {
-  try {
-    const { alreadyPaid, order } = await ordersService.payOrder(req.user, req.params.id);
-    res.status(200).json({ ok: true, message: alreadyPaid ? "Este pedido ya estaba pagado" : "¡Pago realizado! Tus entradas están confirmadas", data: order });
-  } catch (error) {
-    next(error);
-  }
-};
-
 // GET /api/bookings (admin)
 const getAllBookings = async (req, res, next) => {
   try {
@@ -50,4 +40,4 @@ const getAllBookings = async (req, res, next) => {
   }
 };
 
-export default { postCheckout, postPay, getMyOrders, getAllOrders, getAllBookings };
+export default { postCheckout, getMyOrders, getAllOrders, getAllBookings };

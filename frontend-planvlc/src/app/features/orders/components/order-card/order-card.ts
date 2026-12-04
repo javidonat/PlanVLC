@@ -69,7 +69,7 @@ import { priceText, sessionTimeText } from '../../../shop/utils/shop.utils';
 
       @if (order().payment; as payment) {
         <p class="border-t border-gris-200 pt-3 text-xs text-gris-500">
-          Pago {{ paymentLabels[payment.status].toLowerCase() }}{{ payment.method === 'simulated' ? ' (simulado)' : '' }} · {{ priceText(payment.amount) }}
+          Pago {{ paymentLabels[payment.status].toLowerCase() }}{{ payment.method === 'card' ? ' con tarjeta' : '' }} · {{ priceText(payment.amount) }}
         </p>
       }
     </article>
