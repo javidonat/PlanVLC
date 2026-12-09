@@ -54,7 +54,7 @@ import { CardPaymentForm } from '../../components/card-payment-form/card-payment
     </section>
 
     @if (checkout(); as current) {
-      <app-card-payment-form [card]="current.card" [amount]="current.order.amount" [processing]="processing()" [error]="cardError()"
+      <app-card-payment-form [card]="current.card" [amount]="current.order.amount" [expiresAt]="expiresAtOf(current.order)" [processing]="processing()" [error]="cardError()"
         (pay)="onCardSubmit()" (cancel)="closeCheckout()" />
     }
   `,
@@ -82,6 +82,7 @@ export class MyOrdersPage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.load(1);
+    await this.recoverPaidOrders();
     // Recién hecho el checkout: se abre el pago de ese pedido
     const orderId = this.route.snapshot.queryParamMap.get('pagar');
     if (orderId) {
@@ -136,6 +137,26 @@ export class MyOrdersPage implements OnInit {
       await this.confirm(current.order);
     } finally {
       this.processing.set(false);
+    }
+  }
+
+  expiresAtOf(order: Order): string | null {
+    return order.bookings.find(booking => booking.expiresAt)?.expiresAt ?? null;
+  }
+
+  // Si se pagó en Stripe pero se cerró o recargó la página antes de confirmar, al volver aquí se confirma solo
+  // (el backend lo comprueba en Stripe; si no está cobrado no hace nada)
+  private async recoverPaidOrders(): Promise<void> {
+    if (this.auth.isAdmin()) return;
+    const started = this.orders().filter(order =>
+      order.status === 'pending' && order.payment?.method === 'card' && new Date(this.expiresAtOf(order) ?? 0).getTime() > Date.now());
+    for (const order of started) {
+      try {
+        const { data } = await this.payments.createIntent(order._id);
+        if (data.status === 'succeeded') await this.confirm(order);
+      } catch {
+        // El interceptor ya avisa
+      }
     }
   }
 

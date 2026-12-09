@@ -46,6 +46,36 @@ const validateRules = (data) => {
   }
 };
 
+// ---------- Integridad con las reservas ----------
+// Plazas vendidas + apartadas (checkouts sin pagar) de la sesión
+const seatsTaken = (session) => (session.bookedParticipants ?? 0) + (session.reservedParticipants ?? 0);
+// Filtro "no se ha vendido ni apartado nada": va en la misma operación que desactivar o eliminar,
+// así una compra que llegue a la vez no se puede colar entre la comprobación y el cambio
+const NOTHING_TAKEN = { bookedParticipants: { $in: [0, null] }, reservedParticipants: { $in: [0, null] } };
+// Filtro "siguen vendidas y apartadas las mismas que cuando se comprobó" (para editar el aforo o el stock)
+const sameSeatsAs = (session) => ({
+  bookedParticipants: { $in: session.bookedParticipants ? [session.bookedParticipants] : [0, null] },
+  reservedParticipants: { $in: session.reservedParticipants ? [session.reservedParticipants] : [0, null] },
+});
+const takenText = (session) => `tiene ${seatsTaken(session)} ${seatsTaken(session) === 1 ? "plaza vendida o reservada" : "plazas vendidas o reservadas"}`;
+
+// Con entradas vendidas o reservadas: el aforo no baja de ellas, el stock no supera las plazas libres y no se puede
+// cancelar ni pasar a borrador (los que han comprado se quedarían sin evento)
+const validateSeats = (current, data) => {
+  const taken = seatsTaken(current);
+  if (!taken) return;
+  const next = { ...current, ...data };
+  if (next.capacity != null && next.capacity < taken) {
+    throw new AppError(`El aforo no puede ser menor que las plazas ya vendidas o reservadas (${taken})`, 409);
+  }
+  if (next.capacity != null && next.stock != null && next.stock > next.capacity - taken) {
+    throw new AppError(`El stock no puede superar las plazas libres (${next.capacity - taken}): la sesión ${takenText(current)}`, 409);
+  }
+  if (["cancelled", "draft"].includes(data.status)) {
+    throw new AppError(`No se puede ${data.status === "cancelled" ? "cancelar" : "pasar a borrador"}: la sesión ${takenText(current)}`, 409);
+  }
+};
+
 // Una sesión nueva (o a la que se le cambia la fecha) no puede empezar en el pasado
 const validateStartDate = (startDateTime) => {
   if (startDateTime && new Date(startDateTime) < new Date()) {
@@ -172,6 +202,7 @@ const updateSession = async (id, body) => {
     throw new AppError("Sesión no encontrada", 404);
   }
   validateRules({ ...current, ...data });
+  validateSeats(current, data);
   validateStartDate(data.startDateTime); // solo si se cambia la fecha (se pueden editar sesiones ya pasadas)
   if (OPEN_SESSION_STATUSES.includes(data.status)) {
     validatePlanStatus(current.planId, "No se puede poner la sesión en borrador ni publicarla");
@@ -189,8 +220,10 @@ const updateSession = async (id, body) => {
     data.sku = await generateUniqueSku(current.planId.slug, data.startDateTime);
   }
 
-  const session = await sessionsRepo.update(id, data);
+  // Solo si entretanto no ha cambiado lo vendido/apartado (si no, el stock del formulario ya no vale)
+  const session = await sessionsRepo.update(id, data, sameSeatsAs(current));
   if (!session) {
+    if (await sessionsRepo.findById(id)) throw new AppError("Alguien acaba de comprar o liberar plazas de esta sesión. Recarga y vuelve a guardar", 409);
     throw new AppError("Sesión no encontrada", 404);
   }
   await updatePlanFromSessions(planIdOf(session));
@@ -214,11 +247,16 @@ const setActive = async (id, body) => {
     }
   }
 
-  // El repositorio solo actualiza sesiones con deletedAt: null (una eliminada no se reactiva)
-  const session = await sessionsRepo.setActive(id, { isActive: body.isActive });
+  // El repositorio solo actualiza sesiones con deletedAt: null (una eliminada no se reactiva).
+  // Para desactivarla no puede tener entradas vendidas ni reservadas
+  const session = await sessionsRepo.setActive(id, { isActive: body.isActive }, body.isActive ? {} : NOTHING_TAKEN);
   if (session) {
     await updatePlanFromSessions(planIdOf(session));
     return session;
+  }
+  const current = await sessionsRepo.findAnyById(id);
+  if (current && !current.deletedAt && seatsTaken(current)) {
+    throw new AppError(`No se puede desactivar: la sesión ${takenText(current)}`, 409);
   }
 
   // No se ha actualizado nada: o no existe, o está eliminada
@@ -232,8 +270,13 @@ const setActive = async (id, body) => {
 const softDeleteSession = async (id) => {
   validateId(id);
 
-  const session = await sessionsRepo.softDelete(id);
+  // No se puede eliminar si tiene entradas vendidas o reservadas (sus reservas apuntan a ella)
+  const session = await sessionsRepo.softDelete(id, NOTHING_TAKEN);
   if (!session) {
+    const current = await sessionsRepo.findAnyById(id);
+    if (current && !current.deletedAt && seatsTaken(current)) {
+      throw new AppError(`No se puede eliminar: la sesión ${takenText(current)}`, 409);
+    }
     throw new AppError("Sesión no encontrada", 404);
   }
   await updatePlanFromSessions(planIdOf(session));

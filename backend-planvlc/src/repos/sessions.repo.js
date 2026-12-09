@@ -67,8 +67,9 @@ const create = async (data) => {
   return session.populate(POPULATE);
 };
 
-const update = (id, data) => {
-  return Session.findOneAndUpdate({ _id: id, isActive: true, deletedAt: null }, data, {
+// guard: condiciones extra del filtro (p. ej. que no se haya vendido nada entretanto). Si no se cumplen, devuelve null
+const update = (id, data, guard = {}) => {
+  return Session.findOneAndUpdate({ _id: id, isActive: true, deletedAt: null, ...guard }, data, {
     new: true,
     runValidators: true,
   })
@@ -78,9 +79,9 @@ const update = (id, data) => {
 
 // SOFT DELETE: no se borra el documento, se desactiva y se marca la fecha.
 // Solo afecta a sesiones aún no eliminadas (deletedAt: null), así la fecha original nunca se pisa
-const softDelete = (id) => {
+const softDelete = (id, guard = {}) => {
   return Session.findOneAndUpdate(
-    { _id: id, deletedAt: null },
+    { _id: id, deletedAt: null, ...guard },
     { isActive: false, deletedAt: new Date() },
     { new: true }
   )
@@ -90,8 +91,8 @@ const softDelete = (id) => {
 
 // Para activar/desactivar: no filtra por isActive (hay que poder reactivar una sesión desactivada),
 // pero SÍ por deletedAt: una sesión eliminada no se puede reactivar nunca
-const setActive = (id, data) => {
-  return Session.findOneAndUpdate({ _id: id, deletedAt: null }, data, { new: true }).populate(POPULATE).lean();
+const setActive = (id, data, guard = {}) => {
+  return Session.findOneAndUpdate({ _id: id, deletedAt: null, ...guard }, data, { new: true }).populate(POPULATE).lean();
 };
 
 // ¿Existe la sesión, esté activa, desactivada o eliminada?

@@ -9,6 +9,9 @@
 <td class="px-5 py-4 text-gris-600">
   <p>{{ priceText(session().price) }}</p>
   <p class="mt-1 text-xs text-gris-500">Plazas: {{ limitText(session().stock) }} / {{ limitText(session().capacity) }}</p>
+  @if (session().bookedParticipants || session().reservedParticipants) {
+    <p class="mt-0.5 text-xs text-gris-500">{{ session().bookedParticipants ?? 0 }} vendidas · {{ session().reservedParticipants ?? 0 }} reservadas</p>
+  }
 </td>
 <td class="px-5 py-4"><span class="rounded-full bg-gris-100 px-2.5 py-1 text-xs font-semibold text-gris-700">{{ statusLabel(session().status) }}</span></td>
 <td class="px-5 py-4">

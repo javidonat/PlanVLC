@@ -45,6 +45,8 @@
         <div><dt class="font-semibold text-gris-500">Fin</dt><dd class="mt-1 text-gris-900">{{ dateTimeText(current.endDateTime) }}</dd></div>
         <div><dt class="font-semibold text-gris-500">Aforo</dt><dd class="mt-1 text-gris-900">{{ limitText(current.capacity) }}</dd></div>
         <div><dt class="font-semibold text-gris-500">Stock (plazas libres)</dt><dd class="mt-1 text-gris-900">{{ limitText(current.stock) }}</dd></div>
+        <div><dt class="font-semibold text-gris-500">Vendidas (pagadas)</dt><dd class="mt-1 text-gris-900">{{ current.bookedParticipants ?? 0 }}</dd></div>
+        <div><dt class="font-semibold text-gris-500">Reservadas (sin pagar, 15 min)</dt><dd class="mt-1 text-gris-900">{{ current.reservedParticipants ?? 0 }}</dd></div>
         <div><dt class="font-semibold text-gris-500">Creada</dt><dd class="mt-1 text-gris-900">{{ dateTimeText(current.createdAt) }}</dd></div>
         <div><dt class="font-semibold text-gris-500">Última modificación</dt><dd class="mt-1 text-gris-900">{{ dateTimeText(current.updatedAt) }}</dd></div>
         @if (current.deletedAt) {<div><dt class="font-semibold text-gris-500">Eliminada el</dt><dd class="mt-1 text-red-700">{{ dateTimeText(current.deletedAt) }}</dd></div>}

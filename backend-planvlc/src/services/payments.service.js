@@ -117,14 +117,24 @@ const confirm = async (user, orderId) => {
 };
 
 // Al caducar pedidos: se cancelan sus PaymentIntents para que ya no se puedan cobrar. Si alguno ya se había
-// cobrado, Stripe no deja cancelarlo y lo resuelve /confirm (devolviendo el dinero)
+// cobrado (p. ej. pagó y cerró la página antes de confirmar), Stripe no deja cancelarlo: se le devuelve el dinero
 export const cancelIntents = async (orderIds) => {
   for (const payment of await ordersRepo.findPaymentsByOrders(orderIds)) {
     if (!payment.stripePaymentIntentId || payment.status !== "failed") continue;
     try {
       await stripe().paymentIntents.cancel(payment.stripePaymentIntentId, {}, { idempotencyKey: `planvlc-cancel-${payment.stripePaymentIntentId}` });
     } catch (error) {
-      console.error(`No se pudo cancelar el PaymentIntent ${payment.stripePaymentIntentId}:`, error.message);
+      try {
+        const intent = await stripe().paymentIntents.retrieve(payment.stripePaymentIntentId);
+        if (intent.status === "succeeded") {
+          await stripe().refunds.create({ payment_intent: intent.id }, { idempotencyKey: `planvlc-refund-${intent.id}` });
+          console.log(`💸 Pedido ${payment.orderId} caducado con el pago cobrado: dinero devuelto`);
+        } else {
+          console.error(`No se pudo cancelar el PaymentIntent ${payment.stripePaymentIntentId}:`, error.message);
+        }
+      } catch (retryError) {
+        console.error(`No se pudo cancelar ni devolver el PaymentIntent ${payment.stripePaymentIntentId}:`, retryError.message);
+      }
     }
   }
 };
