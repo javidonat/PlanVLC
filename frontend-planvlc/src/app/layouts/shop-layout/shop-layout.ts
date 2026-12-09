@@ -33,7 +33,7 @@ import { CartService } from '../../core/services/cart.service';
         <app-theme-toggle [dark]="theme.theme() === 'dark'" (toggle)="theme.toggle()" />
         @if (auth.user(); as user) {
           <div class="flex items-center gap-1 text-sm font-semibold">
-            <app-cart-icon [count]="cart.totalItems()" />
+            @if (!auth.isAdmin()) { <app-cart-icon [count]="cart.totalItems()" /> }
             @if (auth.isAdmin()) {
               <a routerLink="/admin/planes" class="flex items-center gap-2 rounded-xl px-3 py-2 text-gris-600 hover:bg-gris-100"><svg lucideLayoutDashboard width="17" height="17"></svg><span class="hidden sm:inline">Panel</span></a>
             }
@@ -114,7 +114,7 @@ export class ShopLayout {
       untracked(() => {
         if (userId) {
           void this.loadSavedPlans();
-          void this.loadCart();
+          if (!this.auth.isAdmin()) void this.loadCart(); // el admin no tiene carrito
         } else {
           this.savedPlans.clear();
           this.cart.clear();

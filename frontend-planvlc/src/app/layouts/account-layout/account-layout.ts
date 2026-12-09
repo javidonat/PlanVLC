@@ -37,9 +37,11 @@ import { CartStore } from '../../core/stores/cart.store';
           <nav class="-mb-px mt-8 flex gap-6 overflow-x-auto text-sm font-semibold [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Mi cuenta">
             <a routerLink="/perfil" routerLinkActive="!border-marca-600 !text-gris-900" [routerLinkActiveOptions]="{ exact: true }" class="flex shrink-0 items-center gap-2 border-b-2 border-transparent pb-3 text-gris-500 hover:text-gris-900"><svg lucideUser width="17" height="17"></svg> Mis datos</a>
             <a routerLink="/perfil/compras" routerLinkActive="!border-marca-600 !text-gris-900" class="flex shrink-0 items-center gap-2 border-b-2 border-transparent pb-3 text-gris-500 hover:text-gris-900"><svg lucideShoppingBag width="17" height="17"></svg> Mis compras</a>
+            @if (!auth.isAdmin()) {
             <a routerLink="/carrito" class="flex shrink-0 items-center gap-2 border-b-2 border-transparent pb-3 text-gris-500 hover:text-gris-900"><svg lucideShoppingCart width="17" height="17"></svg> Carrito
               @if (cart.totalItems()) {<span class="rounded-full bg-marca-600 px-1.5 text-xs text-white">{{ cart.totalItems() }}</span>}
             </a>
+            }
           </nav>
         </div>
       </div>

@@ -94,6 +94,10 @@
               </div>
               <p class="font-display shrink-0 text-3xl font-extrabold text-marca-700">{{ priceText(session.price) }}</p>
             </div>
+            @if (auth.isAdmin()) {
+              <!-- El admin gestiona, no compra (el carrito y el pago son solo para el rol user) -->
+              <p class="mt-4 rounded-xl bg-gris-100 px-4 py-3 text-sm text-gris-600">Estás con la cuenta de administrador: para comprar entradas, entra con una cuenta de usuario.</p>
+            } @else {
             <div class="mt-4 flex items-center justify-between gap-3">
               <span class="text-sm font-semibold text-gris-700">Entradas</span>
               <app-quantity-stepper [value]="quantity()" [max]="maxQuantity()" [disabled]="addingToCart()" label="Número de entradas" (valueChange)="quantity.set($event)" />
@@ -103,6 +107,7 @@
               @if (addingToCart()) { <svg lucideLoaderCircle width="18" height="18" class="animate-spin"></svg> Añadiendo... }
               @else { <svg lucideShoppingCart width="18" height="18"></svg> {{ auth.isAuthenticated() ? 'Añadir al carrito' : 'Inicia sesión para comprar' }} }
             </button>
+            }
           </div>
         }
       </aside>

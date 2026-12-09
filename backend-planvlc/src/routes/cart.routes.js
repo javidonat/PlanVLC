@@ -3,6 +3,8 @@ import cartCtrl from "../ctrls/cart.ctrl.js";
 import validate from "../middleware/validate.js";
 import authenticate from "../middleware/authentication.js";
 import idempotency from "../middleware/idempotency.js";
+import { authorizeRoles } from "../middleware/authorization.js";
+import { CLIENT_ROLE } from "../models/constants.js";
 import { addCartItemSchema, cartItemParamsSchema, updateCartItemSchema } from "../schemas/cart.schema.js";
 
 const router = Router();
@@ -18,7 +20,7 @@ const router = Router();
 // DELETE /api/cart/clear        → vacía el carrito
 // Los cambios van en una transacción que bloquea el carrito (bloqueo pesimista): ver services/cart.service.js
 
-router.use(authenticate);
+router.use(authenticate, authorizeRoles(CLIENT_ROLE)); // solo compran los usuarios (rol "user"); el admin gestiona
 router.get("/", cartCtrl.getCart);
 router.post("/items", validate({ body: addCartItemSchema }), idempotency, cartCtrl.postItem);
 router.put("/items/:id", validate({ params: cartItemParamsSchema, body: updateCartItemSchema }), cartCtrl.putItem);

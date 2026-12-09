@@ -4,6 +4,7 @@ import { ShopLayout } from './layouts/shop-layout/shop-layout';
 import { AccountLayout } from './layouts/account-layout/account-layout';
 import { authGuard } from './core/guards/auth.guard';
 import { adminGuard } from './core/guards/admin.guard';
+import { userGuard } from './core/guards/user.guard';
 import { guestGuard } from './core/guards/guest.guard';
 
 // La parte pública (home, shop y detalle) no pide sesión.
@@ -13,8 +14,8 @@ export const routes: Routes = [
   // Login (clientes y admin) y registro (clientes): solo sin sesión iniciada (guestGuard)
   { path: 'login', title: 'Iniciar sesión · PlanVLC', canActivate: [guestGuard], loadComponent: () => import('./features/auth/pages/login-page/login-page').then(m => m.LoginPage) },
   { path: 'registro', title: 'Crear cuenta · PlanVLC', canActivate: [guestGuard], loadComponent: () => import('./features/auth/pages/register-page/register-page').then(m => m.RegisterPage) },
-  // Carrito: con el layout de la tienda, pero solo con sesión iniciada (authGuard)
-  { path: 'carrito', component: ShopLayout, canActivate: [authGuard], loadChildren: () => import('./features/cart/cart.routes').then(m => m.CART_ROUTES) },
+  // Carrito: con el layout de la tienda, solo con sesión iniciada y rol user (el admin no compra)
+  { path: 'carrito', component: ShopLayout, canActivate: [authGuard, userGuard], loadChildren: () => import('./features/cart/cart.routes').then(m => m.CART_ROUTES) },
   // Mi cuenta (perfil y compras): dentro de la parte pública, no del panel, para cualquier usuario con sesión
   {
     path: 'perfil', component: ShopLayout, canActivate: [authGuard], children: [

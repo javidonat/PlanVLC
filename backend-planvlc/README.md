@@ -357,8 +357,9 @@ Las dos son `sameSite: lax` (protege de CSRF) y `secure` en producción (solo HT
 | `PATCH /api/comments/:id/softdelete` | El autor del comentario o un `admin` |
 | `GET /api/comments/summary` | Solo `admin` |
 | `POST/DELETE /api/likes`, `GET /api/likes/me` | Cualquier usuario logueado (sobre sus propios likes) |
-| `/api/cart/*` | Cualquier usuario logueado (solo su propio carrito) |
-| `POST /api/checkout`, `GET /api/orders/me` | Cualquier usuario logueado (solo sus propios pedidos) |
+| `/api/cart/*` | Solo rol `user` (solo su propio carrito). El admin gestiona, no compra |
+| `POST /api/checkout` | Solo rol `user` |
+| `GET /api/orders/me` | Cualquier usuario logueado (solo sus propios pedidos) |
 | `POST /api/payments/:orderId/intent` y `/confirm` | Solo rol `user` (solo sus propios pedidos) |
 | `GET /api/orders`, `GET /api/bookings` | Solo `admin` |
 | Resto | Abiertas (sin cambios por ahora) |
